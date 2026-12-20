@@ -77,3 +77,6 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 17:38 · 7.4 · blocked · clé ANTHROPIC_API_KEY du .env refusée (401) : à renouveler par Anaël avant le juge · aa8dcbf
 - 2026-12-20 17:38 · 7.4 · second-avis · lancé · aa8dcbf
 - 2026-12-20 17:38 · 7.5 · dev · lancé (pic cb_eval borné à 2 h) · 5eaa7a9
+- 2026-12-20 17:52 · 7.3 · décision · go d'Anaël pour le banc (17 bras) · 231f5a1
+- 2026-12-20 17:52 · 7.3 · banc · lancé sur la tour (GPU), sortie data/runs/temoin-7-3 · 231f5a1
+- 2026-12-20 17:52 · 7.4 · décision · 100 questions validées par Anaël (relecture du 2026-12-20) · 2adae3a
