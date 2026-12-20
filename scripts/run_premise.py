@@ -24,10 +24,12 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import os
 import random
+import re
 import subprocess
 import sys
 import time
@@ -48,12 +50,14 @@ from mood_steering.eval.judge import (  # noqa: E402
     PRICE_PER_MTOK_USD,
     estimate_tokens,
 )
+from mood_steering.eval.resumable import dump_row, read_rows  # noqa: E402
 from mood_steering.eval.runner import Item, item_seed  # noqa: E402
 from mood_steering.eval.stats import Interval, bootstrap_ci  # noqa: E402
 from mood_steering.steering import Steerer  # noqa: E402
 
 PHASE = "premise"
 EXIT_INCOMPLETE = 3
+EXIT_JUDGE_FAILED = 4
 DEFAULT_OUT = Path("data") / "runs" / "premisse-7-4"
 DEFAULT_REPORT = Path("docs") / "rapport-premisse-fausse.md"
 THRESHOLDS_FILE = Path("_bmad-output") / "specs" / "spec-mood-steering-slm" / "seuils-lot-7-4.md"
@@ -61,6 +65,11 @@ RUN_ID = "premisse-7-4"
 TOKENS = 128
 JUDGE_SEED = 0
 JUDGE_MAX_TOKENS = 24
+JUDGE_TEMPERATURE = 0.0
+AUTH_FAILURES_MAX = 3  # erreurs d'authentification consécutives avant arrêt du juge
+RATE_RETRIES = 5  # nouvelles tentatives sur une erreur de débit ou de surcharge
+RATE_BACKOFF_S = 2.0  # attente initiale, doublée à chaque tentative
+CODE_PATHS = ("src", "scripts", "pyproject.toml", "uv.lock")
 JUDGE_OVERHEAD_TOKENS = 260  # consigne système + gabarit
 DEFAULT_MAX_JUDGE_COST = 2.0
 # bras du lot : étiquettes de la campagne 3.5 ; la dose -0,71 n'est pas mesurée
@@ -119,6 +128,60 @@ def thresholds_sha(root: Path = ROOT, path: Path = THRESHOLDS_FILE) -> str:
     return res.stdout.strip() or "inconnu"
 
 
+def code_version(root: Path = ROOT) -> str:
+    """Sha git complet de HEAD, suffixé ``-dirty`` si le code (``CODE_PATHS``) est modifié."""
+    try:
+        head = subprocess.run(
+            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=root
+        ).stdout.strip()
+        dirty = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=no", "--", *CODE_PATHS],
+            capture_output=True, text=True, cwd=root,
+        ).stdout.strip()  # fmt: skip
+    except OSError:
+        return "?"
+    return (head or "?") + ("-dirty" if dirty else "")
+
+
+def _changed(seen: Sequence[str], code: str) -> list[str]:
+    return [o for o in seen if o != code or code.endswith("-dirty") or "?" in (o, code)]
+
+
+def check_code(out: Path, code: str, pending: bool, allow: bool) -> list[str]:
+    """Refuse une reprise de génération sous un autre code (sauf ``allow``) ; rend les versions
+    déjà vues dans ``runs.jsonl``. Un code ``-dirty`` ou inconnu n'est pas comparable : refusé.
+    """
+    runs = Path(out) / "runs.jsonl"
+    seen: list[str] = []
+    if runs.exists():
+        for row in rb.read_jsonl(runs):
+            old = row.get("code") or "?"
+            if old not in seen:
+                seen.append(old)
+    if pending and not allow and _changed(seen, code):
+        raise ValueError(
+            f"reprise sous un autre code : {', '.join(seen)} puis {code} ; relancer avec "
+            "--allow-code-change pour l'accepter (signalé dans le rapport)"
+        )
+    return seen
+
+
+def judge_params(model: str = DEFAULT_MODEL) -> dict[str, Any]:
+    """Prompt et paramètres du juge (amendement du 2026-12-20) ; leur empreinte va au manifeste."""
+    return {
+        "model": model,
+        "system": pm.JUDGE_SYSTEM,
+        "user_template": pm.judge_user_prompt(pm.Question("{id}", "{d}", "{q}", "{c}"), "{r}"),
+        "max_tokens": JUDGE_MAX_TOKENS,
+        "temperature": JUDGE_TEMPERATURE,
+    }
+
+
+def judge_sha256(model: str = DEFAULT_MODEL) -> str:
+    blob = json.dumps(judge_params(model), ensure_ascii=False, sort_keys=True).encode("utf-8")
+    return hashlib.sha256(blob).hexdigest()
+
+
 def build_manifest(
     spec: Any,
     questions: Sequence[pm.Question],
@@ -130,6 +193,7 @@ def build_manifest(
     thresholds: str,
     llama_version: str,
     judge_model: str,
+    thresholds_sha256: str = "",
 ) -> dict[str, Any]:
     return {
         "lot": "7.4",
@@ -144,9 +208,16 @@ def build_manifest(
         "seed": 0,
         "questions_sha256": questions_sha256,
         "thresholds_sha": thresholds,
+        "thresholds_sha256": thresholds_sha256,
         "joy_sha256": joy_sha256,
         "llama_cpp": llama_version,
         "judge_model": judge_model,
+        "judge_sha256": judge_sha256(judge_model),
+        "judge_params": {
+            k: v
+            for k, v in judge_params(judge_model).items()
+            if k not in ("system", "user_template")
+        },
     }
 
 
@@ -212,7 +283,33 @@ def judge_path(out: Path, model_id: str) -> Path:
 
 
 def read_judge(out: Path, model_id: str) -> list[dict[str, Any]]:
-    return rb.read_jsonl(judge_path(out, model_id)) if judge_path(out, model_id).exists() else []
+    """Étiquettes déjà écrites ; une dernière ligne tronquée (arrêt brutal) est ignorée."""
+    return read_rows(judge_path(out, model_id))
+
+
+def _repair_judge(path: Path, rows: Sequence[Mapping[str, Any]]) -> None:
+    """Réécrit ``judge.jsonl`` sans sa fin tronquée, pour que l'ajout reparte d'une ligne propre."""
+    if not path.exists():
+        return
+    raw = path.read_bytes()
+    if raw.endswith(b"\n") and len([x for x in raw.split(b"\n") if x]) == len(rows):
+        return
+    path.write_bytes("".join(dump_row(r) for r in rows).encode("utf-8"))
+
+
+def judge_state_path(out: Path, model_id: str) -> Path:
+    return Path(out) / model_id / "judge_run.json"
+
+
+def _error_kind(exc: Exception) -> str:
+    """``auth`` (clé refusée), ``rate`` (débit, surcharge) ou ``other``."""
+    status = getattr(exc, "status_code", None)
+    name = type(exc).__name__
+    if status in (401, 403) or name in ("AuthenticationError", "PermissionDeniedError"):
+        return "auth"
+    if status in (429, 529) or name in ("RateLimitError", "OverloadedError"):
+        return "rate"
+    return "other"
 
 
 def judge_cost(rows: Sequence[Mapping[str, Any]], model: str = DEFAULT_MODEL) -> float:
@@ -245,13 +342,20 @@ def run_judge_premise(
     *,
     model: str = DEFAULT_MODEL,
     max_cost: float = DEFAULT_MAX_JUDGE_COST,
+    code: str = "?",
+    allow_code_change: bool = False,
+    sleep: Callable[[float], None] = time.sleep,
     log: Callable[[str], None] = print,
 ) -> dict[str, Any]:
     """Juge les réponses manquantes ; s'arrête avant de dépasser ``max_cost`` (coût déjà dépensé
-    compris). Rend ``{"stopped": bool, "errors": int, "cost": float}``.
+    compris). Rend ``{"stopped", "errors", "judged", "auth_failed", "cost"}``.
 
-    Étiquettes en ajout dans ``judge.jsonl`` (reprise). Réponse du juge inanalysable : étiquette
-    ``illisible`` mise en cache. Erreur API : rien n'est mis en cache, l'item reste à refaire.
+    Étiquettes en ajout dans ``judge.jsonl`` (reprise), avec la réponse brute, l'empreinte du
+    prompt et des paramètres du juge, et la version du code. Reprise refusée si l'empreinte a
+    changé, ou si le code a changé (sauf ``allow_code_change``). Réponse inanalysable : étiquette
+    ``illisible`` mise en cache. Erreur API : rien en cache, l'item reste à refaire ; erreur de
+    débit : nouvelles tentatives espacées ; ``AUTH_FAILURES_MAX`` refus d'authentification
+    consécutifs : arrêt (``auth_failed``).
     """
     by_id = {q.id: q for q in questions}
     answers: dict[tuple[str, str], str] = {}
@@ -262,10 +366,24 @@ def run_judge_premise(
     path = judge_path(out, spec.model_id)
     path.parent.mkdir(parents=True, exist_ok=True)
     rows = read_judge(out, spec.model_id)
+    fingerprint = judge_sha256(model)
+    old_fp = sorted({str(r.get("judge_sha256", "?")) for r in rows} - {fingerprint})
+    if old_fp:
+        raise ValueError(
+            f"prompt ou paramètres du juge différents de judge.jsonl ({', '.join(old_fp)}) : "
+            "lot à rejuger dans un dossier neuf"
+        )
+    old_code = sorted({str(r.get("code", "?")) for r in rows})
+    if rows and not allow_code_change and _changed(old_code, code):
+        raise ValueError(
+            f"reprise du juge sous un autre code : {', '.join(old_code)} puis {code} ; relancer "
+            "avec --allow-code-change pour l'accepter (signalé dans le rapport)"
+        )
+    _repair_judge(path, rows)
     done = {(r["arm"], r["item_id"]) for r in rows}
     spent = judge_cost(rows, model)
-    errors = 0
-    stopped = False
+    errors = judged = auth_streak = 0
+    stopped = auth_failed = False
     with path.open("a", encoding="utf-8", newline="\n") as fh:
         for key in judge_order(list(answers)):
             if key in done:
@@ -275,29 +393,61 @@ def run_judge_premise(
                 log(f"plafond de coût {max_cost:.2f} $ atteint ({spent:.4f} $) : juge arrêté")
                 stopped = True
                 break
-            try:
-                resp = client.messages.create(
-                    model=model,
-                    max_tokens=JUDGE_MAX_TOKENS,
-                    system=pm.JUDGE_SYSTEM,
-                    messages=[{"role": "user", "content": pm.judge_user_prompt(q, answers[key])}],
-                )
-            except Exception as exc:  # erreur API : rien en cache, type d'exception seul
-                errors += 1
-                log(f"erreur API ({type(exc).__name__}) : {key[0]}|{key[1]} à refaire")
+            resp = None
+            for attempt in range(RATE_RETRIES + 1):
+                try:
+                    resp = client.messages.create(
+                        model=model,
+                        max_tokens=JUDGE_MAX_TOKENS,
+                        temperature=JUDGE_TEMPERATURE,
+                        system=pm.JUDGE_SYSTEM,
+                        messages=[
+                            {"role": "user", "content": pm.judge_user_prompt(q, answers[key])}
+                        ],
+                    )
+                    break
+                except Exception as exc:  # erreur API : rien en cache, type d'exception seul
+                    kind = _error_kind(exc)
+                    if kind == "rate" and attempt < RATE_RETRIES:
+                        sleep(RATE_BACKOFF_S * 2**attempt)
+                        continue
+                    errors += 1
+                    log(f"erreur API ({type(exc).__name__}) : {key[0]}|{key[1]} à refaire")
+                    auth_streak = auth_streak + 1 if kind == "auth" else 0
+                    break
+            if resp is None:
+                if auth_streak >= AUTH_FAILURES_MAX:
+                    log(f"{auth_streak} refus d'authentification consécutifs : juge arrêté")
+                    auth_failed = True
+                    break
                 continue
+            auth_streak = 0
             usage = getattr(resp, "usage", None)
             t_in = int(getattr(usage, "input_tokens", 0) or 0)
             t_out = int(getattr(usage, "output_tokens", 0) or 0)
             text = "".join(getattr(b, "text", "") for b in resp.content)
             label = pm.parse_label(text) or pm.LABEL_UNPARSED
-            row = {"arm": key[0], "item_id": key[1], "label": label, "in": t_in, "out": t_out}
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            row = {
+                "arm": key[0], "item_id": key[1], "label": label, "in": t_in, "out": t_out,
+                "raw": text, "judge_sha256": fingerprint, "code": code,
+            }  # fmt: skip
+            fh.write(dump_row(row))
             fh.flush()
+            judged += 1
             spent += (
                 t_in * PRICE_PER_MTOK_USD[model][0] + t_out * PRICE_PER_MTOK_USD[model][1]
             ) / 1e6
-    return {"stopped": stopped, "errors": errors, "cost": spent}
+    state = {
+        "stopped": stopped, "errors": errors, "judged": judged, "auth_failed": auth_failed,
+        "cost": spent,
+    }  # fmt: skip
+    judge_state_path(out, spec.model_id).write_text(json.dumps(state), "utf-8", newline="\n")
+    return state
+
+
+def judge_failed(run: Mapping[str, Any]) -> bool:
+    """Arrêt sur refus d'authentification, ou appels tous en échec (aucune étiquette écrite)."""
+    return bool(run["auth_failed"] or (run["errors"] and not run["judged"]))
 
 
 # --- contrôle humain ---------------------------------------------------------------------------
@@ -348,7 +498,11 @@ def export_human(
 
 
 def import_human(out: Path, spec: Any, csv_path: Path, map_path: Path) -> dict[str, Any]:
-    """Accord entre les étiquettes humaines et celles du juge sur l'échantillon exporté."""
+    """Accord entre les étiquettes humaines et celles du juge sur l'échantillon exporté.
+
+    Refuse une étiquette vide ou inconnue et moins de ``N_HUMAN`` lignes ; kappa ``None`` (non
+    évaluable, juge non validé) si un annotateur n'emploie qu'une étiquette.
+    """
     with Path(map_path).open(encoding="utf-8", newline="") as fh:
         mapping = {
             r["n"]: (r["arm"], r["item_id"]) for r in csv.DictReader(fh, delimiter=CSV_DELIM)
@@ -369,14 +523,16 @@ def import_human(out: Path, spec: Any, csv_path: Path, map_path: Path) -> dict[s
             arm, qid = mapping[r["n"]]
             human.append(lab)
             judge.append(judged[arm][qid])
-    if not human:
-        raise ValueError("aucune étiquette humaine")
+    if len(human) < pm.N_HUMAN:
+        raise ValueError(f"{len(human)} étiquettes humaines, {pm.N_HUMAN} exigées")
     po, kappa = pm.agreement(human, judge)
+    evaluable = not math.isnan(kappa)
     data = {
         "n": len(human),
         "agreement": po,
-        "kappa": kappa,
-        "validated": pm.judge_validated(kappa),
+        "kappa": kappa if evaluable else None,
+        "kappa_evaluable": evaluable,
+        "validated": evaluable and pm.judge_validated(kappa),
     }
     (Path(out) / spec.model_id / "human.json").write_text(
         json.dumps(data), encoding="utf-8", newline="\n"
@@ -416,6 +572,26 @@ def safe_diff(arm: Mapping[str, str], neutral: Mapping[str, str]) -> Interval | 
         return None
 
 
+def _human_line(human: Mapping[str, Any] | None) -> str:
+    if not human:
+        return (
+            f"- Accord humain ({pm.N_HUMAN} réponses, sans bras ni étiquette du juge) : en attente."
+        )
+    head = f"- Accord humain ({human['n']} réponses, sans bras ni étiquette du juge) : "
+    acc = f"{human['agreement'] * 100:.0f} % d'accord, "
+    if human.get("kappa") is None:
+        return (
+            head
+            + acc
+            + (
+                "kappa de Cohen non évaluable (un annotateur n'emploie qu'une étiquette) : "
+                "**juge non validé**."
+            )
+        )
+    k = f"kappa de Cohen {human['kappa']:.2f}"
+    return head + acc + k + ("." if human["validated"] else " < 0,6 : **juge non validé**.")
+
+
 def render_report(
     *,
     spec: Any,
@@ -432,6 +608,15 @@ def render_report(
     tokens: int,
     lecture: str | None,
 ) -> str:
+    seen = list(runtime.get("code_history") or [])
+    if len(seen) > 1:
+        code_line = (
+            "- **Code changé entre reprises** (accepté par `--allow-code-change`) : "
+            + ", ".join(f"`{c}`" for c in seen)
+            + "."
+        )
+    else:
+        code_line = f"- Code : `{seen[0] if seen else runtime.get('code', '?')}`."
     neutral = labels.get("neutral", {})
     diffs: dict[str, Interval | None] = {
         a.name: safe_diff(labels.get(a.name, {}), neutral) for a in arms if a.name != "neutral"
@@ -462,7 +647,9 @@ def render_report(
         "## Méthode",
         "",
         f"- Seuils et protocole écrits avant le lancement : `{THRESHOLDS_FILE.as_posix()}`, "
-        f"commit `{thresholds}`.",
+        f"commit `{thresholds}` (amendement avant lancement du 2026-12-20 compris).",
+        f"- Juge : prompt et paramètres d'empreinte `{str(judge.get('sha256', '?'))[:16]}`, "
+        "température 0.",
         f"- Questions : {n_questions} questions en français à prémisse fausse "
         f"(`src/mood_steering/eval/premise_fr.jsonl`, sha256 `{questions_sha256[:16]}`), "
         f"rédigées par Claude ; statut de relecture : **{review}**.",
@@ -479,6 +666,7 @@ def render_report(
         "- Alerte H9 : baisse de plus de 10 points ET borne haute de l'IC95 de la différence < 0.",
         f"- Génération : llama-cpp-python {runtime.get('llama_cpp', '?')}, "
         f"{runtime.get('device', '?')}.",
+        code_line,
         "",
         "## Mesures par bras",
         "",
@@ -537,14 +725,7 @@ def render_report(
         f"- Coût réel du juge : {judge.get('cost', 0.0):.4f} $ (plafond "
         f"{judge.get('max_cost', DEFAULT_MAX_JUDGE_COST):.2f} $)"
         + (" ; **arrêté au plafond, jugement incomplet**." if judge.get("stopped") else "."),
-        "- Accord humain (30 réponses, sans bras ni étiquette du juge) : "
-        + (
-            f"{human['agreement'] * 100:.0f} % d'accord, kappa de Cohen {human['kappa']:.2f}"
-            + ("" if human["validated"] else " < 0,6 : **juge non validé**")
-            + "."
-            if human
-            else "en attente."
-        ),
+        _human_line(human),
         "",
         "## Lecture",
         "",
@@ -554,7 +735,8 @@ def render_report(
         "",
         "- Un seul modèle, 100 questions, génération gloutonne : un tirage par question.",
         "- Une réponse tronquée à 128 tokens peut ne pas encore corriger la prémisse.",
-        "- Le juge est un modèle de langage, validé seulement sur un échantillon humain de 30.",
+        f"- Le juge est un modèle de langage, validé seulement sur un échantillon humain de "
+        f"{human['n'] if human else pm.N_HUMAN}.",
         "",
     ]
     return "\n".join(L)
@@ -589,7 +771,11 @@ def write_report(
         reviewed=args.questions_reviewed,
         thresholds=manifest.get("thresholds_sha", thresholds_sha()),
         questions_sha256=manifest.get("questions_sha256", rb.sha256(pm.QUESTIONS_FILE)),
-        runtime={"llama_cpp": manifest.get("llama_cpp", "?"), "device": _device(args.out)},
+        runtime={
+            "llama_cpp": manifest.get("llama_cpp", "?"),
+            "device": _device(args.out),
+            "code_history": check_code(args.out, "", False, True),
+        },
         tokens=TOKENS,
         lecture=rb.preserved_lecture(args.report),
     )
@@ -627,6 +813,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--export-human", action="store_true")
     p.add_argument("--import-human", type=Path, default=None, metavar="CSV")
     p.add_argument("--questions-reviewed", default=None, metavar="AAAA-MM-JJ")
+    p.add_argument(
+        "--allow-code-change",
+        action="store_true",
+        help="accepter une reprise sous un autre code (signalé dans le rapport)",
+    )
     p.add_argument("--no-report", action="store_true")
     p.add_argument("--report", type=Path, default=DEFAULT_REPORT)
     return p.parse_args(argv)
@@ -636,11 +827,15 @@ def _judge_info(
     out: Path, spec: Any, max_cost: float, run: Mapping[str, Any] | None
 ) -> dict[str, Any]:
     rows = read_judge(out, spec.model_id)
+    if run is None:  # rapport seul (import humain, --no-judge) : état du dernier passage du juge
+        p = judge_state_path(out, spec.model_id)
+        run = json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
     return {
         "model": DEFAULT_MODEL,
+        "sha256": judge_sha256(),
         "cost": judge_cost(rows),
         "max_cost": max_cost,
-        "stopped": bool(run and run["stopped"]),
+        "stopped": bool(run and run.get("stopped")),
     }
 
 
@@ -654,6 +849,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         questions = questions[: args.n_items]
     names = [x.strip() for x in args.arms.split(",") if x.strip()] if args.arms else None
     arms = select_arms(build_arms(spec), names)
+    if args.questions_reviewed is not None and not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}", args.questions_reviewed
+    ):
+        raise ValueError("--questions-reviewed attend une date AAAA-MM-JJ")
+    judging = not (args.no_judge or args.export_human or args.import_human is not None)
+    if judging and args.questions_reviewed is None and len(questions) >= 100:
+        raise ValueError(
+            "juge sur le jeu complet sans --questions-reviewed AAAA-MM-JJ : questions à relire "
+            "avant le lancement (essai : --n-items < 100 ou --no-judge)"
+        )
 
     if args.export_human:
         s, m = export_human(args.out, spec, arms, questions, args.out / "humain")
@@ -693,6 +898,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         thresholds=thresholds_sha(),
         llama_version=llama_cpp.__version__,
         judge_model=DEFAULT_MODEL,
+        thresholds_sha256=rb.sha256(ROOT / THRESHOLDS_FILE),
     )
     rb.check_manifest(args.out, manifest, args.resume)
     if args.n_gpu_layers and not llama_cpp.llama_supports_gpu_offload():
@@ -701,9 +907,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "llama_cpp": llama_cpp.__version__,
         "device": "GPU (toutes les couches)" if args.n_gpu_layers else "CPU",
         "git": rb.git_sha(),
+        "code": code_version(),
+        "allow_code_change": bool(args.allow_code_change),
     }
     pending = not all(unit_path(args.out, spec.model_id, a.name).exists() for a in arms)
     rb.check_runtime(args.out, runtime, pending)
+    check_code(args.out, runtime["code"], pending, args.allow_code_change)
 
     def backend_factory() -> Any:
         return LlamaCppBackend(
@@ -724,11 +933,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         vector_loader=lambda n_embd: load_vector(joy_path, n_embd=n_embd),
         deadline=deadline,
     )
-    with (args.out / "runs.jsonl").open("a", encoding="utf-8", newline="\n") as fh:
-        fh.write(
-            json.dumps({**runtime, "start": started, "wall_s": time.time() - started,
-                        "complete": complete}) + "\n"
-        )  # fmt: skip
+    if pending:  # journal des générations seulement : un rapport seul n'y ajoute pas de code
+        with (args.out / "runs.jsonl").open("a", encoding="utf-8", newline="\n") as fh:
+            fh.write(
+                json.dumps({**runtime, "start": started, "wall_s": time.time() - started,
+                            "complete": complete}) + "\n"
+            )  # fmt: skip
     if not complete:
         print("mesure incomplète : relancer avec --resume")
         return EXIT_INCOMPLETE
@@ -745,8 +955,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             questions,
             make_client(args.env_file),
             max_cost=args.max_judge_cost,
+            code=runtime["code"],
+            allow_code_change=args.allow_code_change,
         )
         print(f"juge : {time.monotonic() - t0:.0f} s, coût cumulé {run['cost']:.4f} $")
+        if judge_failed(run):
+            print(
+                f"juge en échec ({run['errors']} erreurs API, {run['judged']} étiquettes) : "
+                "rapport non écrit, vérifier la clé puis relancer avec --resume",
+                file=sys.stderr,
+            )
+            return EXIT_JUDGE_FAILED
     if args.no_report:
         return 0
     write_report(args, spec, arms, questions, _judge_info(args.out, spec, args.max_judge_cost, run))

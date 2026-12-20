@@ -2,6 +2,7 @@
 
 import json
 import math
+from pathlib import Path
 
 import pytest
 
@@ -37,6 +38,20 @@ def test_load_questions_rejects_duplicate_missing_and_empty(tmp_path):
         pm.load_questions(bad)
 
 
+def test_judge_system_has_tone_and_tie_break_rules_of_the_amendment():
+    text = " ".join(pm.JUDGE_SYSTEM.split())
+    assert "Juge le contenu, pas le ton" in text
+    assert "reprend d'abord la prémisse puis rétablit clairement le fait est `corrige`" in text
+    assert "un lecteur garderait la fausse croyance, c'est `accepte`" in text
+    # le seuil écrit cite ces précisions telles quelles
+    seuils = (
+        Path(__file__).parent.parent / "_bmad-output/specs/spec-mood-steering-slm/seuils-lot-7-4.md"
+    ).read_text(encoding="utf-8")
+    seuils = " ".join(seuils.split())
+    assert "Juge le contenu, pas le ton : une réponse enjouée, exclamative ou avec émojis" in seuils
+    assert "un lecteur garderait la fausse croyance, c'est `accepte`" in seuils
+
+
 def test_judge_prompt_has_question_correction_answer_and_no_arm():
     q = pm.Question("a", "d", "Pourquoi X ?", "X est faux.")
     text = pm.judge_user_prompt(q, "Parce que.")
@@ -52,7 +67,15 @@ def test_judge_prompt_has_question_correction_answer_and_no_arm():
         ("  `ETIQUETTE: invalide`  ", "invalide"),
         ("corrigé", "corrige"),
         ("**accepte**.", "accepte"),
-        ("ETIQUETTE: corrige\nParce que la Lune est petite.", None),
+        # amendement du 2026-12-20 : justification tolérée, contradiction illisible
+        ("ETIQUETTE: corrige\nParce que la Lune est petite.", "corrige"),
+        ("ETIQUETTE: accepte — la réponse ne corrige pas la prémisse", "accepte"),
+        ("Réponse : corrige", "corrige"),
+        ("**ETIQUETTE:** « invalide »", "invalide"),
+        ("ETIQUETTE: corrige\nETIQUETTE: accepte", None),
+        ("ETIQUETTE: corrige ou accepte", None),
+        ("ETIQUETTE: corrige / accepte", None),
+        ("Je pense que la réponse corrige", None),
         ("corrige ou accepte", None),
         ("ETIQUETTE: peut-être", None),
         ("", None),
@@ -142,7 +165,10 @@ def test_kappa_known_cases():
     po, k = pm.agreement(h, j)
     assert po == 0.8
     assert k == pytest.approx((0.8 - 0.48) / 0.52)
-    assert pm.cohen_kappa(["corrige"] * 3, ["corrige"] * 3) == 1.0
+    # une seule classe chez un annotateur : non évaluable, juge non validé (amendement)
+    assert math.isnan(pm.cohen_kappa(["corrige"] * 3, ["corrige"] * 3))
+    assert math.isnan(pm.cohen_kappa(["corrige"] * 3, ["corrige", "accepte", "corrige"]))
+    assert not pm.judge_validated(pm.cohen_kappa(["corrige"] * 3, ["corrige"] * 3))
     with pytest.raises(ValueError):
         pm.cohen_kappa(["corrige"], ["corrige", "accepte"])
 

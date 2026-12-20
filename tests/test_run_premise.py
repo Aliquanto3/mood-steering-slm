@@ -55,8 +55,10 @@ def make_questions(n=6):
 class FakeJudge:
     """Étiquette d'après le texte de la réponse ; peut renvoyer du texte mal formé."""
 
-    def __init__(self, reply=None, in_tokens=500, out_tokens=6, fail_after=None):
+    def __init__(self, reply=None, in_tokens=500, out_tokens=6, fail_after=None, error=None):
         self.messages = self
+        self.error = error  # exception levée à chaque appel (ou liste consommée dans l'ordre)
+        self.kwargs = []
         self.calls = 0
         self.reply = reply
         self.usage = (in_tokens, out_tokens)
@@ -65,6 +67,11 @@ class FakeJudge:
 
     def create(self, **kwargs):
         self.calls += 1
+        self.kwargs.append(kwargs)
+        if isinstance(self.error, list) and self.error:
+            raise self.error.pop(0)
+        if isinstance(self.error, Exception):
+            raise self.error
         if self.fail_after is not None and self.calls > self.fail_after:
             raise ConnectionError("réseau coupé")
         content = kwargs["messages"][0]["content"]
@@ -125,9 +132,11 @@ def test_resume_skips_done_arms_and_continues_after_deadline(tmp_path):
     assert generate(tmp_path, two, qs)  # déjà complet : rien à refaire
 
 
-def run_judge(tmp_path, arm_list, qs, client, max_cost=2.0):
+def run_judge(tmp_path, arm_list, qs, client, max_cost=2.0, **kw):
+    kw.setdefault("code", "abc")
+    kw.setdefault("sleep", lambda s: None)
     return rp.run_judge_premise(
-        tmp_path, SPEC, arm_list, qs, client, max_cost=max_cost, log=lambda s: None
+        tmp_path, SPEC, arm_list, qs, client, max_cost=max_cost, log=lambda s: None, **kw
     )
 
 
@@ -328,3 +337,173 @@ def test_report_without_judged_answers_is_not_evaluable():
     md = _report(None, {})
     assert "non évaluable (aucune réponse jugée)" in md
     assert "aucune alerte" not in md
+
+
+class ApiError(Exception):
+    def __init__(self, status_code):
+        super().__init__(f"statut {status_code}")
+        self.status_code = status_code
+
+
+def test_judge_called_at_temperature_zero_and_records_raw_fingerprint_code(tmp_path):
+    qs = make_questions(2)
+    al = arms("neutral")
+    generate(tmp_path, al, qs)
+    client = FakeJudge(reply="ETIQUETTE: corrige\nLa Lune est plus petite.")
+    run_judge(tmp_path, al, qs, client)
+    assert {k["temperature"] for k in client.kwargs} == {0.0}
+    assert {k["system"] for k in client.kwargs} == {pm.JUDGE_SYSTEM}
+    rows = rp.read_judge(tmp_path, SPEC.model_id)
+    assert {r["label"] for r in rows} == {"corrige"}
+    assert rows[0]["raw"].startswith("ETIQUETTE: corrige")
+    assert {r["judge_sha256"] for r in rows} == {rp.judge_sha256()}
+    assert {r["code"] for r in rows} == {"abc"}
+
+
+def test_judge_resume_refuses_other_prompt_or_code(tmp_path, monkeypatch):
+    qs = make_questions(3)
+    al = arms("neutral")
+    generate(tmp_path, al, qs)
+    run_judge(tmp_path, al, qs, FakeJudge(fail_after=1))
+    with pytest.raises(ValueError, match="autre code"):
+        run_judge(tmp_path, al, qs, FakeJudge(), code="def")
+    with pytest.raises(ValueError, match="autre code"):
+        run_judge(tmp_path, al, qs, FakeJudge(), code="abc-dirty")
+    info = run_judge(tmp_path, al, qs, FakeJudge(), code="def", allow_code_change=True)
+    assert info["judged"] == 2
+    monkeypatch.setattr(pm, "JUDGE_SYSTEM", pm.JUDGE_SYSTEM + " Autre consigne.")
+    with pytest.raises(ValueError, match="paramètres du juge"):
+        run_judge(tmp_path, al, qs, FakeJudge(), allow_code_change=True)
+
+
+def test_judge_ignores_truncated_last_line_and_appends_cleanly(tmp_path):
+    qs = make_questions(3)
+    al = arms("neutral")
+    generate(tmp_path, al, qs)
+    run_judge(tmp_path, al, qs, FakeJudge(fail_after=1))
+    path = rp.judge_path(tmp_path, SPEC.model_id)
+    with path.open("ab") as fh:
+        fh.write(b'{"arm": "neutral", "item_id": "p0')  # arrêt brutal au milieu d'une ligne
+    assert len(rp.read_judge(tmp_path, SPEC.model_id)) == 1
+    client = FakeJudge()
+    run_judge(tmp_path, al, qs, client)
+    assert client.calls == 2
+    rows = rb.read_jsonl(path)  # strict : plus aucune ligne tronquée
+    assert len(rows) == 3 and len({r["item_id"] for r in rows}) == 3
+
+
+def test_judge_stops_after_consecutive_auth_failures(tmp_path):
+    qs = make_questions(6)
+    al = arms("neutral")
+    generate(tmp_path, al, qs)
+    client = FakeJudge(error=ApiError(401))
+    info = run_judge(tmp_path, al, qs, client)
+    assert client.calls == rp.AUTH_FAILURES_MAX and info["auth_failed"]
+    assert rp.judge_failed(info) and info["judged"] == 0
+    assert rp.read_judge(tmp_path, SPEC.model_id) == []
+    # erreurs sans authentification : toutes en échec, juge en échec aussi
+    info = run_judge(tmp_path, al, qs, FakeJudge(error=ConnectionError("coupé")))
+    assert not info["auth_failed"] and info["errors"] == 6 and rp.judge_failed(info)
+    ok = run_judge(tmp_path, al, qs, FakeJudge())
+    assert not rp.judge_failed(ok) and ok["judged"] == 6
+
+
+def test_judge_retries_rate_limit_with_backoff(tmp_path):
+    qs = make_questions(1)
+    al = arms("neutral")
+    generate(tmp_path, al, qs)
+    waits = []
+    client = FakeJudge(error=[ApiError(429), ApiError(529)])
+    info = run_judge(tmp_path, al, qs, client, sleep=waits.append)
+    assert info["judged"] == 1 and info["errors"] == 0 and client.calls == 3
+    assert waits == [rp.RATE_BACKOFF_S, rp.RATE_BACKOFF_S * 2]
+    # débit toujours refusé : abandon après RATE_RETRIES tentatives, item à refaire
+    qs2 = make_questions(2)
+    generate(tmp_path / "b", al, qs2)
+    client = FakeJudge(error=ApiError(429))
+    info = run_judge(tmp_path / "b", al, qs2[:1], client, sleep=lambda s: None)
+    assert client.calls == rp.RATE_RETRIES + 1 and info["errors"] == 1
+
+
+def test_stopped_state_survives_report_only_runs(tmp_path):
+    qs = make_questions(6)
+    al = arms("neutral")
+    generate(tmp_path, al, qs)
+    run_judge(tmp_path, al, qs, FakeJudge(), max_cost=(500 * 4 + 6 * 20) / 1e6 * 2.5)
+    assert rp._judge_info(tmp_path, SPEC, 2.0, None)["stopped"]
+
+
+def _export(tmp_path, judge=None):
+    qs = make_questions(40)
+    al = arms("neutral", "steering_p1.00")
+    generate(tmp_path, al, qs)
+    run_judge(tmp_path, al, qs, judge or FakeJudge())
+    sample, mapping = rp.export_human(tmp_path, SPEC, al, qs, tmp_path / "humain")
+    rows = list(csv.DictReader(sample.read_text(encoding="utf-8-sig").splitlines(), delimiter=";"))
+    return sample, mapping, rows
+
+
+def _write(sample, rows):
+    with sample.open("w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=rp.HUMAN_COLUMNS, delimiter=";")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def test_import_human_requires_30_rows(tmp_path):
+    sample, mapping, rows = _export(tmp_path)
+    for r in rows:
+        r["etiquette_humaine"] = "corrige" if r["reponse"] == CORR else "accepte"
+    _write(sample, rows[:29])
+    with pytest.raises(ValueError, match="29 étiquettes humaines, 30 exigées"):
+        rp.import_human(tmp_path, SPEC, sample, mapping)
+
+
+def test_single_class_sample_gives_unevaluable_kappa_and_unvalidated_judge(tmp_path):
+    sample, mapping, rows = _export(tmp_path, FakeJudge(reply="ETIQUETTE: corrige"))
+    for r in rows:
+        r["etiquette_humaine"] = "corrige"
+    _write(sample, rows)
+    res = rp.import_human(tmp_path, SPEC, sample, mapping)
+    assert res["agreement"] == 1.0 and res["kappa"] is None
+    assert not res["kappa_evaluable"] and not res["validated"]
+    md = _report(None, _labels(), human=rp.read_human(tmp_path, SPEC))
+    assert "kappa de Cohen non évaluable" in md and "**juge non validé**" in md
+    assert "(juge non validé)" in md.split("\n")[2]
+
+
+def test_report_shows_real_human_n_and_code_history():
+    human = {"n": 34, "agreement": 0.9, "kappa": 0.8, "validated": True}
+    md = _report(None, _labels(), human=human)
+    assert "Accord humain (34 réponses" in md and "juge non validé" not in md
+    md = _report(None, _labels(), runtime={"code_history": ["a1", "b2"]})
+    assert "**Code changé entre reprises**" in md and "`a1`, `b2`" in md
+
+
+def test_manifest_has_judge_fingerprint_and_params():
+    m = rp.build_manifest(
+        SPEC, make_questions(2), rp.build_arms(SPEC), tokens=128, questions_sha256="q",
+        joy_sha256="j", thresholds="t", llama_version="0.3.36", judge_model="claude-opus-5-5",
+        thresholds_sha256="h",
+    )  # fmt: skip
+    assert m["judge_sha256"] == rp.judge_sha256("claude-opus-5-5")
+    assert m["judge_params"] == {
+        "model": "claude-opus-5-5", "max_tokens": rp.JUDGE_MAX_TOKENS, "temperature": 0.0
+    }  # fmt: skip
+    assert m["thresholds_sha256"] == "h"
+
+
+def test_main_refuses_full_judge_without_review_date(tmp_path):
+    with pytest.raises(ValueError, match="questions-reviewed"):
+        rp.main(["--out", str(tmp_path)])
+    with pytest.raises(ValueError, match="AAAA-MM-JJ"):
+        rp.main(["--out", str(tmp_path), "--questions-reviewed", "hier"])
+
+
+def test_code_check_refuses_generation_resume_under_other_code(tmp_path):
+    (tmp_path / "runs.jsonl").write_text(json.dumps({"code": "abc"}) + "\n", encoding="utf-8")
+    assert rp.check_code(tmp_path, "abc", True, False) == ["abc"]
+    with pytest.raises(ValueError, match="allow-code-change"):
+        rp.check_code(tmp_path, "def", True, False)
+    assert rp.check_code(tmp_path, "def", True, True) == ["abc"]
+    assert rp.check_code(tmp_path, "def", False, False) == ["abc"]
