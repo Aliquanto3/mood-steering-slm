@@ -59,3 +59,5 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 17:23 · 7.1 · PR · #37 ouverte · cce0429
 - 2026-12-20 17:23 · 7.3 · dev · lancé · d0cc9f1
 - 2026-12-20 17:23 · 7.2 · second-avis · lancé · b3b7ce5
+- 2026-12-20 17:24 · 7.1 · CI · verte (6 jobs) · cce0429
+- 2026-12-20 17:24 · 7.1 · fusion · PR #37 MERGED · f054eb0
