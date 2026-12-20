@@ -1,0 +1,100 @@
+"""Comparaison à cohérence égale (7.2) : fonctions pures et rapport sur données synthétiques."""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pytest
+
+from mood_steering.eval.coherence import (
+    combine_by_item,
+    combined_score,
+    conditional_tone,
+    fmt_optional,
+    keep_coherent,
+)
+
+_SPEC = importlib.util.spec_from_file_location(
+    "report_coherence", Path(__file__).parent.parent / "scripts" / "report_coherence.py"
+)
+rc = importlib.util.module_from_spec(_SPEC)
+sys.modules["report_coherence"] = rc
+_SPEC.loader.exec_module(rc)
+
+
+def test_conditional_and_combined_example():
+    scores, flags = [0.8, 0.6, -0.2], [True, False, True]
+    assert conditional_tone(scores, flags) == pytest.approx(0.3)
+    assert combined_score(scores, flags) == pytest.approx((0.8 + 0 - 0.2) / 3)
+
+
+def test_no_coherent_output_is_unavailable_not_zero_division():
+    assert conditional_tone([0.5, 0.7], [False, False]) is None
+    assert combined_score([0.5, 0.7], [False, False]) == 0.0
+    assert conditional_tone([], []) is None
+    assert combined_score([], []) is None
+    assert fmt_optional(None) == "n.d."
+    assert fmt_optional(0.12345) == "0.123"
+
+
+def test_all_coherent_equals_plain_mean():
+    scores = [0.2, -0.4, 0.5, 0.1]
+    flags = [True] * 4
+    assert conditional_tone(scores, flags) == pytest.approx(sum(scores) / 4)
+    assert combined_score(scores, flags) == pytest.approx(sum(scores) / 4)
+
+
+def test_length_mismatch_raises():
+    with pytest.raises(ValueError, match="2 scores pour 1 drapeaux"):
+        conditional_tone([0.1, 0.2], [True])
+    with pytest.raises(ValueError, match="drapeaux"):
+        combined_score([0.1], [True, False])
+
+
+def test_per_item_helpers_keep_same_items_for_combined():
+    scores = {"a": 0.8, "b": 0.6, "c": -0.2}
+    coh = {"a": True, "b": False}  # c sans drapeau : traité comme dégénéré
+    assert keep_coherent(scores, coh) == {"a": 0.8}
+    assert combine_by_item(scores, coh) == {"a": 0.8, "b": 0.0, "c": 0.0}
+
+
+GOOD = "Le marché ouvre à huit heures sur la place, avec des étals de fruits et de légumes."
+BAD = "oui"
+
+
+def _write_run(tmp_path: Path, monkeypatch) -> Path:
+    """Campagne synthétique minimale : un modèle, quelques bras, scores et sorties écrits."""
+    import json
+
+    spec = rc.rb.ModelSpec("t", "Tiny", 1, 2, 1.0, (0.5, 1.0), core=True)
+    monkeypatch.setattr(rc.rb, "MODELS", {"t": spec})
+    scores: dict = {"tone": {}, "tone_neutral": {}}
+    for arm in spec.arms():
+        for phase in ("tone", "tone_neutral"):
+            d = tmp_path / "Tiny" / phase
+            d.mkdir(parents=True, exist_ok=True)
+            rows, sc = [], {}
+            for i in range(10):
+                bad = i < 2 and arm.dose < 0
+                rows.append({"item_id": f"i{i}", "output": BAD if bad else GOOD})
+                base = 0.5 if arm.dose > 0 else (-0.5 if arm.dose < 0 else 0.0)
+                sc[f"i{i}"] = [base + 0.01 * i, 0.0]
+            (d / f"{arm.name}.jsonl").write_text(
+                "\n".join(json.dumps(r) for r in rows), encoding="utf-8"
+            )
+            scores[phase][arm.name] = sc
+    (tmp_path / "Tiny" / "scores.json").write_text(json.dumps(scores), encoding="utf-8")
+    return tmp_path
+
+
+def test_report_on_synthetic_run(tmp_path, monkeypatch):
+    runs = _write_run(tmp_path, monkeypatch)
+    text = rc.build_report(runs, [], lecture=None, sha="abc1234", n_boot=50)
+    assert "n'amende pas le verdict de `docs/rapport-verdict.md`" in text
+    assert "commit `abc1234`" in text
+    assert "<!-- lecture -->\n(à rédiger" in text
+    # bras négatif : 2 sorties dégénérées sur 10 -> 8 cohérentes
+    assert "| 8/10 |" in text
+    assert "| H1-c (a) |" in text and "| H1-c (b) |" in text and "| H4-c |" in text
+    kept = rc.build_report(runs, [], lecture="<!-- lecture -->\nX\n<!-- /lecture -->", sha="s")
+    assert "<!-- lecture -->\nX\n<!-- /lecture -->" in kept
