@@ -99,3 +99,7 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 19:05 · 7.5 · review · 4 medium corrigés, couche lue par défaut après la plage injectée (25 sur le 4B) · babb0e7
 - 2026-12-20 19:05 · 7.5 · CI · verte (6 jobs) · babb0e7
 - 2026-12-20 19:05 · 7.5 · fusion · PR #41 MERGED · 7d14680
+- 2026-12-20 19:23 · 7.3 · dev · banc fini (17:51 → 19:18, exit 0), H8 tenue, lecture rédigée · bc8cc92
+- 2026-12-20 19:23 · 7.3 · CI · verte (6 jobs) · bc8cc92
+- 2026-12-20 19:23 · 7.3 · fusion · PR #39 MERGED 44d45ef
+- 2026-12-20 19:23 · 7.4 · dev · génération + juge lancés sur GPU (19:20) · 1e3d3dc
