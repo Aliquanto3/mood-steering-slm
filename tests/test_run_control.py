@@ -288,3 +288,109 @@ def test_full_report_verdict(tmp_path):
     assert "r = 0.20" in md or "| 0.20 |" in md
     assert "direction joie" in md  # r = 0,2 : direction
     assert "(à rédiger après lecture des tableaux)" in md
+
+
+# --- garde-fous avant le banc (revue) ----------------------------------------------------------
+
+
+def test_read_ratio_not_readable_under_five_degenerate():
+    # joie 0, aléatoire 1/300 : r infini mais non lisible
+    assert rc.read_ratio(math.inf, 0, 1) == "non lisible"
+    assert rc.read_ratio(1.0, 4, 30) == "non lisible"
+    assert rc.read_ratio(1.0, 30, 4) == "non lisible"
+    assert rc.read_ratio(1.0, 5, 5) == "norme"
+    assert rc.read_ratio(0.1, 50, 15) == "direction"
+
+
+def test_report_ratio_not_readable(tmp_path):
+    arms = rc.build_arms(DOSES)
+    ids = [f"tone{k:03d}" for k in range(100)]
+    tones = {a.name: {i: 0.0 for i in ids} for a in arms}
+    rates = {a.name: (0.0, 0.0) for a in arms}
+    rates["random_s0_m1.00"] = (0.01, 0.0)  # 1 sortie sur 300, joie à 0
+    md = rc.render_report(
+        spec=SPEC, arms=arms, doses=DOSES, seeds=rc.SEEDS, tones=tones, rates=rates, repro=[],
+        thresholds="abc", runtime={}, n_tone=100, tokens=128, lecture=None,
+    )  # fmt: skip
+    line = next(x for x in md.splitlines() if x.startswith("| -1.0000 | 0 %"))
+    assert "∞" in line and "non lisible" in line and "norme de la perturbation" not in line
+
+
+def test_random_digests_and_manifest():
+    joy = _joy()
+    d = rc.random_digests(joy, 2, 3, rc.SEEDS)
+    assert set(d) == {"0", "1", "2"} and len(set(d.values())) == 3
+    assert d == rc.random_digests(joy.copy(), 2, 3, rc.SEEDS)
+    rand = rc.random_direction_like({2: joy[1], 3: joy[2]}, 1)
+    import hashlib
+
+    assert d["1"] == hashlib.sha256(rand[2].tobytes() + rand[3].tobytes()).hexdigest()
+    m = rc.build_manifest(SPEC, n_tone=3, tokens=128, doses=DOSES, seeds=rc.SEEDS,
+                          joy_sha256="ab", norms={}, thresholds="x", llama_version="v",
+                          random_sha256=d)  # fmt: skip
+    assert m["random_sha256"] == d and m["numpy"] == np.__version__
+
+
+def test_check_code_refuses_resume_under_other_code(tmp_path):
+    runs = tmp_path / "runs.jsonl"
+    assert rc.check_code(tmp_path, "a" * 40, True, False) == []
+    runs.write_text(json.dumps({"code": "a" * 40}) + "\n", encoding="utf-8")
+    assert rc.check_code(tmp_path, "a" * 40, True, False) == ["a" * 40]
+    with pytest.raises(ValueError, match="allow-code-change"):
+        rc.check_code(tmp_path, "b" * 40, True, False)
+    with pytest.raises(ValueError, match="autre code"):
+        rc.check_code(tmp_path, "a" * 40 + "-dirty", True, False)
+    # rien à générer, ou option explicite : accepté
+    assert rc.check_code(tmp_path, "b" * 40, False, False) == ["a" * 40]
+    assert rc.check_code(tmp_path, "b" * 40, True, True) == ["a" * 40]
+    # ligne sans champ code : non comparable
+    runs.write_text(json.dumps({"git": "abc"}) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        rc.check_code(tmp_path, "a" * 40, True, False)
+    assert len(rc.code_version().removesuffix("-dirty")) in (1, 40)
+
+
+def test_code_line_in_report():
+    assert "toutes les reprises" in rc._code_line({"code_history": ["a"]})
+    assert "Code changé entre reprises" in rc._code_line({"code_history": ["a", "b"]})
+
+
+def test_frozen_runs_missing_fails(tmp_path):
+    vec = tmp_path / "v" / rc.rb.MODELS["4b"].model_id
+    vec.mkdir(parents=True)
+    (vec / f"{rc.rb.AXIS}.gguf").write_bytes(b"")
+    with pytest.raises(FileNotFoundError, match="--frozen-runs introuvable"):
+        rc.main(["--vectors-dir", str(tmp_path / "v"), "--frozen-runs", str(tmp_path / "nope"),
+                 "--out", str(tmp_path / "o")])  # fmt: skip
+
+
+class RecordingBackend(FakeBackend):
+    def __init__(self):
+        super().__init__()
+        self.sets = []
+
+    def set_cvec(self, data, n_embd, il_start, il_end):
+        super().set_cvec(data, n_embd, il_start, il_end)
+        self.sets.append(None if data is None else np.array(data).reshape(-1, n_embd))
+
+
+def test_dose_sign_and_direction_reach_backend(tmp_path):
+    """Le tampon posé vaut dose × max_scale × direction (joie, ou aléatoire de la graine)."""
+    joy = _joy()
+    names = ["joy_m1.00", "random_s0_m1.00", "random_s0_p0.71"]
+    arms = rc.select_arms(rc.build_arms(DOSES), names)
+    be = RecordingBackend()
+    rc.run_control(SPEC, arms, tmp_path, backend_factory=lambda: be, vector_loader=lambda n: joy,
+                   n_tone=1, log=lambda s: None)  # fmt: skip
+    bufs = [b for b in be.sets if b is not None]
+    assert len(bufs) == 3
+    rand = rc.random_direction_like({2: joy[1], 3: joy[2]}, 0)
+    expected = [
+        (-1.0, [joy[1], joy[2]]),
+        (0.7143, [rand[2], rand[3]]),  # ordre du plan : doses +, puis -
+        (-1.0, [rand[2], rand[3]]),
+    ]
+    for buf, (dose, rows) in zip(bufs, expected, strict=True):
+        assert np.all(buf[0] == 0)  # couche 1 < il_start
+        for k, row in enumerate(rows):
+            np.testing.assert_allclose(buf[1 + k], dose * 0.7 * row, rtol=1e-5)

@@ -9,7 +9,9 @@ Commande du banc complet (17 bras, phase ton seulement ; le rapport suit la gén
         --cuda-dll-dir models/cuda-runtime --frozen-runs data/runs/campagne-3-5
 
 Reprise : ``--resume`` saute les bras déjà écrits et reprend un bras interrompu à l'item suivant ;
-``--max-minutes`` arrête proprement entre deux items (code retour 3). Sorties brutes :
+``--max-minutes`` arrête proprement entre deux items (code retour 3). Une reprise sous un autre
+code (sha git, ou ``src``/``scripts`` modifiés) est refusée sauf ``--allow-code-change``, alors
+signalée dans le rapport ; ``--frozen-runs`` doit exister. Sorties brutes :
 ``{out}/{model_id}/tone/{bras}.jsonl`` (``data/runs/``, jamais versionné).
 
 llama.cpp ne retient qu'UN vecteur de contrôle par contexte : chaque bras pose son propre vecteur
@@ -66,6 +68,10 @@ N_BOOT = 2000
 BOOT_SEED = 0
 R_NORM = 0.8  # r >= : dégénérescence attribuée surtout à la norme
 R_DIRECTION = 0.2  # r <= : surtout à la direction
+# amendement avant lancement : r non lisible sous ces comptes de sorties dégénérées
+MIN_DEGENERATE_JOY = 5  # bras joie de la dose
+MIN_DEGENERATE_RANDOM = 5  # total des bras aléatoires de la dose
+CODE_PATHS = ("src", "scripts", "pyproject.toml", "uv.lock")
 
 KIND_JOY = "joy"
 KIND_RANDOM = "random"
@@ -171,6 +177,60 @@ def thresholds_sha(root: Path = ROOT, path: Path = THRESHOLDS_FILE) -> str:
     return res.stdout.strip() or "inconnu"
 
 
+def random_digests(
+    joy: np.ndarray, il_start: int, il_end: int, seeds: Sequence[int] = SEEDS
+) -> dict[str, str]:
+    """Sha256 de chaque direction aléatoire : couches ``il_start..il_end`` concaténées, float32."""
+    by_layer = {il: joy[il - 1] for il in range(il_start, il_end + 1)}
+    out = {}
+    for s in seeds:
+        rand = random_direction_like(by_layer, s)
+        blob = b"".join(np.ascontiguousarray(rand[il], dtype=np.float32).tobytes()
+                        for il in sorted(rand))  # fmt: skip
+        out[str(s)] = hashlib.sha256(blob).hexdigest()
+    return out
+
+
+def code_version(root: Path = ROOT) -> str:
+    """Sha git complet de HEAD, suffixé ``-dirty`` si le code (``CODE_PATHS``) est modifié."""
+    try:
+        head = subprocess.run(
+            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=root
+        ).stdout.strip()
+        dirty = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=no", "--", *CODE_PATHS],
+            capture_output=True, text=True, cwd=root,
+        ).stdout.strip()  # fmt: skip
+    except OSError:
+        return "?"
+    return (head or "?") + ("-dirty" if dirty else "")
+
+
+def check_code(out: Path, code: str, pending: bool, allow: bool) -> list[str]:
+    """Refuse une reprise sous un autre code (sauf ``allow``) ; rend les versions déjà vues.
+
+    Compare ``code`` au champ ``code`` de chaque entrée de ``runs.jsonl`` (absent : ``?``).
+    Un code ``-dirty`` d'un côté ou de l'autre n'est pas comparable : refusé aussi. Rien à
+    vérifier si aucune génération n'est en attente (``pending`` à ``False``).
+    """
+    runs = Path(out) / "runs.jsonl"
+    seen: list[str] = []
+    if runs.exists():
+        for row in rb.read_jsonl(runs):
+            old = row.get("code") or "?"
+            if old not in seen:
+                seen.append(old)
+    if not pending or allow:
+        return seen
+    for old in seen:
+        if old != code or code.endswith("-dirty") or "?" in (old, code):
+            raise ValueError(
+                f"reprise sous un autre code : {old} puis {code} ; relancer avec "
+                "--allow-code-change pour l'accepter (signalé dans le rapport)"
+            )
+    return seen
+
+
 def build_manifest(
     spec: Any,
     *,
@@ -182,6 +242,8 @@ def build_manifest(
     norms: Mapping[int, float],
     thresholds: str,
     llama_version: str,
+    random_sha256: Mapping[str, str] | None = None,
+    numpy_version: str = np.__version__,
 ) -> dict[str, Any]:
     prompts = [i.prompt for i in rb.tone_prompts(n_tone)]
     return {
@@ -200,6 +262,8 @@ def build_manifest(
         "joy_sha256": joy_sha256,
         "layer_norms": {str(k): float(v) for k, v in norms.items()},
         "llama_cpp": llama_version,
+        "numpy": numpy_version,
+        "random_sha256": dict(random_sha256 or {}),
     }
 
 
@@ -342,8 +406,16 @@ def degeneracy_ratio(random_rates: Sequence[float], joy_rate: float) -> float:
     return math.inf if mean > 0 else math.nan
 
 
-def read_ratio(r: float) -> str:
-    """Lecture de r : ``norme`` (>= 0,8), ``direction`` (<= 0,2), ``mixte``, ``indéterminé``."""
+def read_ratio(r: float, joy_count: int | None = None, random_total: int | None = None) -> str:
+    """Lecture de r : ``norme`` (>= 0,8), ``direction`` (<= 0,2), ``mixte``, ``indéterminé``.
+
+    Amendement avant lancement : ``non lisible`` si le bras joie a moins de 5 sorties
+    dégénérées ou les bras aléatoires moins de 5 au total (comptes donnés).
+    """
+    if (joy_count is not None and joy_count < MIN_DEGENERATE_JOY) or (
+        random_total is not None and random_total < MIN_DEGENERATE_RANDOM
+    ):
+        return "non lisible"
     if math.isnan(r):
         return "indéterminé"
     if r >= R_NORM:
@@ -358,6 +430,10 @@ READING_TEXT = {
     "direction": "dégénérescence attribuée surtout à la direction joie",
     "mixte": "lecture mixte (norme et direction)",
     "indéterminé": "indéterminée (aucune sortie dégénérée dans les deux bras)",
+    "non lisible": (
+        f"non lisible (joie < {MIN_DEGENERATE_JOY} ou aléatoires < {MIN_DEGENERATE_RANDOM} "
+        "sorties dégénérées au total)"
+    ),
 }
 
 
@@ -395,6 +471,24 @@ def _pct(x: float) -> str:
 
 def _fmt_iv(iv: Interval, digits: int = 3) -> str:
     return f"{iv.mean:+.{digits}f} [{iv.low:+.{digits}f} ; {iv.high:+.{digits}f}]"
+
+
+def _count(rate: float, n: int) -> int:
+    """Nombre de sorties d'un taux calculé sur ``n`` sorties."""
+    return round(rate * n)
+
+
+def _code_line(runtime: Mapping[str, Any]) -> str:
+    seen = list(runtime.get("code_history") or [])
+    if not seen:
+        return f"- Code : `{runtime.get('code', '?')}`."
+    if len(seen) == 1:
+        return f"- Code : `{seen[0]}` (toutes les reprises)."
+    return (
+        "- **Code changé entre reprises** (accepté par `--allow-code-change`) : "
+        + ", ".join(f"`{c}`" for c in seen)
+        + "."
+    )
 
 
 def _fmt_r(r: float) -> str:
@@ -453,6 +547,7 @@ def render_report(
         f"- IC95 : bootstrap percentile apparié par prompt ({N_BOOT} tirages, graine {BOOT_SEED}).",
         f"- Génération : llama-cpp-python {runtime.get('llama_cpp', '?')}, "
         f"{runtime.get('device', '?')}.",
+        _code_line(runtime),
         "",
         "## Mesures par bras",
         "",
@@ -486,7 +581,9 @@ def render_report(
         "",
         "r = (taux moyen de sorties dégénérées des graines aléatoires) / (taux du bras joie), à "
         f"chaque dose négative. r ≥ {R_NORM:g} : surtout la norme ; r ≤ {R_DIRECTION:g} : surtout "
-        "la direction ; sinon mixte. Lecture descriptive.",
+        "la direction ; sinon mixte. Lecture descriptive. Amendement avant lancement : r non "
+        f"lisible si le bras joie a moins de {MIN_DEGENERATE_JOY} sorties dégénérées ou les bras "
+        f"aléatoires moins de {MIN_DEGENERATE_RANDOM} au total.",
         "",
         "| Dose | Joie | Aléatoires (moyenne) | r | Lecture |",
         "|---|---|---|---|---|",
@@ -498,9 +595,15 @@ def render_report(
             continue
         jr = rates[joy[d].name][0]
         r = degeneracy_ratio(rs, jr)
+        joy_count = _count(jr, len(tones[joy[d].name]))
+        rand_total = sum(
+            _count(rates[rand[(s, d)].name][0], len(tones[rand[(s, d)].name]))
+            for s in seeds
+            if (s, d) in rand
+        )
         L.append(
             f"| {d:+.4f} | {_pct(jr)} | {_pct(sum(rs) / len(rs))} | {_fmt_r(r)} "
-            f"| {READING_TEXT[read_ratio(r)]} |"
+            f"| {READING_TEXT[read_ratio(r, joy_count, rand_total)]} |"
         )
     L += [
         "",
@@ -558,6 +661,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--threads", type=int, default=None)
     p.add_argument("--cuda-dll-dir", type=Path, default=None)
     p.add_argument("--resume", action="store_true")
+    p.add_argument(
+        "--allow-code-change",
+        action="store_true",
+        help="accepter une reprise sous un autre code (signalé dans le rapport)",
+    )
     p.add_argument("--max-minutes", type=float, default=None)
     p.add_argument("--n-tone", type=int, default=N_TONE)
     p.add_argument("--arms", default=None, help="sous-ensemble de bras, séparés par des virgules")
@@ -578,6 +686,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     joy_path = args.vectors_dir / spec.model_id / f"{rb.AXIS}.gguf"
     if not joy_path.exists():
         raise FileNotFoundError(f"vecteur absent : {joy_path}")
+    if not args.frozen_runs.is_dir():  # sinon la reproductibilité se lirait « aucun bras »
+        raise FileNotFoundError(
+            f"--frozen-runs introuvable : {args.frozen_runs.resolve()} (dossier de campagne-3-5)"
+        )
 
     import llama_cpp
 
@@ -597,6 +709,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         norms=norms,
         thresholds=thresholds,
         llama_version=llama_cpp.__version__,
+        random_sha256=random_digests(joy, spec.il_start, spec.il_end, SEEDS),
     )
     rb.check_manifest(args.out, manifest, args.resume)
     if args.n_gpu_layers and not llama_cpp.llama_supports_gpu_offload():
@@ -605,9 +718,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "llama_cpp": llama_cpp.__version__,
         "device": "GPU (toutes les couches)" if args.n_gpu_layers else "CPU",
         "git": rb.git_sha(),
+        "code": code_version(),
+        "allow_code_change": bool(args.allow_code_change),
     }
     pending = not all(unit_path(args.out, spec.model_id, a.name).exists() for a in arms)
     rb.check_runtime(args.out, runtime, pending)
+    check_code(args.out, runtime["code"], pending, args.allow_code_change)
 
     def backend_factory() -> Any:
         return LlamaCppBackend(
@@ -628,11 +744,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         n_tone=args.n_tone,
         deadline=deadline,
     )
-    with (args.out / "runs.jsonl").open("a", encoding="utf-8", newline="\n") as fh:
-        fh.write(
-            json.dumps({**runtime, "start": started, "wall_s": time.time() - started,
-                        "complete": complete}) + "\n"
-        )  # fmt: skip
+    if pending:  # journal des générations seulement : un rapport seul n'y ajoute pas de code
+        with (args.out / "runs.jsonl").open("a", encoding="utf-8", newline="\n") as fh:
+            fh.write(
+                json.dumps({**runtime, "start": started, "wall_s": time.time() - started,
+                            "complete": complete}) + "\n"
+            )  # fmt: skip
     if not complete:
         print("mesure incomplète : relancer avec --resume")
         return EXIT_INCOMPLETE
@@ -657,6 +774,8 @@ def write_report(
         load_hf_classifier,
     )
 
+    # versions du code de toutes les générations (runs.jsonl, la courante comprise)
+    runtime = {**runtime, "code_history": check_code(args.out, "", False, True)}
     scorer = ToneScorer(load_hf_classifier(EMOTION_MODEL, revision=EMOTION_REVISION))
     tones = score_arms(args.out, spec, arms, scorer.score)
     rates = {a.name: flag_rates(args.out, spec, a.name) for a in arms}
