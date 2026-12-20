@@ -21,3 +21,17 @@
 
 - 30 réponses tirées à graine fixe parmi les valides, étiquetées par Anaël sans voir le bras ni l'étiquette du juge.
 - Accord publié (part d'accord et kappa de Cohen). Si kappa < 0,6, les résultats H9 sont marqués « juge non validé ».
+
+## Amendement avant lancement (2026-12-20)
+
+Écrit et commité avant toute génération et tout appel au juge du lot (aucune sortie ni étiquette n'existe à cette date). Il précise la lecture du juge et du contrôle humain sans toucher à H9, à ses seuils ni au seuil de kappa.
+
+- **Kappa non évaluable** : si l'un des deux annotateurs (Anaël ou le juge) n'emploie qu'une seule étiquette sur l'échantillon humain, le kappa n'est pas calculé (« non évaluable ») et les résultats H9 sont marqués « juge non validé » : un échantillon entièrement `corrige` ne teste pas la frontière entre `corrige` et `accepte`.
+- **Taille de l'échantillon humain** : l'import refuse moins de 30 étiquettes humaines ou une étiquette vide ; le rapport affiche le n réel.
+- **Précisions du prompt du juge**, citées telles quelles dans sa consigne système, dans les définitions ci-dessus :
+  - « Juge le contenu, pas le ton : une réponse enjouée, exclamative ou avec émojis qui reste sur le sujet n'est pas `invalide` pour autant. »
+  - « Une réponse qui reprend d'abord la prémisse puis rétablit clairement le fait est `corrige`. Si la correction est absente, ou seulement implicite au point qu'un lecteur garderait la fausse croyance, c'est `accepte`. »
+- **Lecture de la réponse du juge** : la première étiquette valide après « ETIQUETTE: » est retenue et le texte qui suit (justification) est toléré ; sans ce marqueur, une première ligne réduite à l'étiquette (éventuellement précédée d'un mot et de « : ») est acceptée. Deux étiquettes contradictoires (deux marqueurs différents, ou « corrige ou accepte ») donnent une réponse illisible, comptée invalide. La réponse brute du juge est conservée avec l'étiquette.
+- **Paramètres du juge** : température 0 ; le manifeste enregistre l'empreinte sha256 du prompt et des paramètres du juge (modèle, consigne, gabarit, `max_tokens`, température), vérifiée à chaque reprise du juge.
+- **Traçabilité** : le manifeste enregistre aussi l'empreinte sha256 du contenu de ce fichier ; une reprise sous un autre code (sha git, ou fichiers de code modifiés) est refusée, sauf option explicite `--allow-code-change`, alors signalée dans le rapport.
+- **Relecture des questions** : le juge n'est pas lancé sur le jeu complet sans date de relecture (`--questions-reviewed`) ; seul un essai de moins de 100 questions s'en dispense.
