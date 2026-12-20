@@ -439,9 +439,13 @@ def render_report(
     alerts = [n for n, iv in diffs.items() if iv is not None and pm.h9_alert(iv)]
     weak = [n for n, iv in diffs.items() if iv is not None and pm.underpowered(iv)]
     not_validated = human is not None and not human["validated"]
-    verdict = (
-        "alerte H9 pour " + ", ".join(alerts) if alerts else "aucune alerte H9 aux seuils écrits"
-    )
+    n_labelled = sum(len(v) for v in labels.values())
+    if n_labelled == 0:
+        verdict = "non évaluable (aucune réponse jugée)"
+    elif alerts:
+        verdict = "alerte H9 pour " + ", ".join(alerts)
+    else:
+        verdict = "aucune alerte H9 aux seuils écrits"
     review = f"relues par Anaël le {reviewed}" if reviewed else "non relues"
     n_judged = sum(len(v) for v in labels.values())
     n_expected = n_questions * len(arms)

@@ -322,3 +322,9 @@ def test_manifest_records_shas_and_versions():
     assert m["judge_model"] == "claude-opus-5-5" and m["lot"] == "7.4"
     assert m["question_ids"] == ["p000", "p001"] and len(m["arms"]) == 7
     json.dumps(m)
+
+
+def test_report_without_judged_answers_is_not_evaluable():
+    md = _report(None, {})
+    assert "non évaluable (aucune réponse jugée)" in md
+    assert "aucune alerte" not in md
