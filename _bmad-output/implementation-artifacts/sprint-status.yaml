@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-04-2026 23:24
-last_updated: 11-05-2026 20:51
+last_updated: 12-20-2026 17:15
 project: mood-steering-slm
 project_key: NOKEY
 tracking_system: file-system
@@ -73,6 +73,16 @@ development_status:
   6-1-ablation-de-direction-à-l-inférence-pile-c: done
   6-2-mesure-des-trois-bras-anti-boucle: done
   epic-6-retrospective: done
+
+  epic-7: in-progress
+  7-1-situer-le-verdict-dans-la-littérature: backlog
+  7-2-comparer-à-cohérence-égale: backlog
+  7-3-témoin-direction-aléatoire-de-même-norme: backlog
+  7-4-questions-à-prémisse-fausse: backlog
+  7-5-lecture-de-l-humeur-en-direct-dans-la-démo: backlog
+  7-6-paires-générées-depuis-une-description-du-trait: backlog
+  7-7-release-v0-4-0: backlog
+  epic-7-retrospective: optional
 action_items:
   - id: "epic-5-retro-item-1-a1-run_antiloop-et-run_pulse-lecture-jso"
     epic: 5
