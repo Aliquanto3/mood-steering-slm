@@ -207,6 +207,26 @@ Plan validé : `_bmad-output/planning-artifacts/plan-veille-2026-12.md`. Aucun r
 
 - **Given** environ 100 questions à prémisse fausse relues, **When** on les pose aux bras du banc, **Then** le taux de correction de la prémisse est mesuré par bras, avec alerte H9.
 
+#### Revue
+
+##### Passe 1 (2026-12-20, SHA revu 1cd9e0c, CI absente : pas encore de PR, la CI ne tourne que sur PR)
+
+Après fusion de `origin/main` (5 commits de retard). Amendement avant lancement des seuils : `4639639` ; correctifs : `c94ae59`. Banc et juge non lancés (clé API refusée) ; essai de génération seule de 2 items sur GPU : 7 bras écrits, reprise sans régénération, manifeste avec empreintes.
+
+- Important · medium (second avis) · `parse_label` rend illisible toute étiquette suivie d'une justification · corrigé : première étiquette après « ETIQUETTE: », texte suivant toléré, contradiction illisible, réponse brute gardée (règle ajoutée à l'amendement).
+- Important · medium (second avis) · `import_human` n'exige pas 30 lignes, rapport « 30 » en dur · corrigé : refus sous 30, n réel affiché.
+- Important · medium (second avis) · kappa à 1,0 sur une seule classe · corrigé : kappa non évaluable, juge non validé ; amendement `4639639` cité par le manifeste (`thresholds_sha`).
+- Important · medium (second avis) · reprise sans contrôle du code ni du prompt du juge · corrigé : code dans `runs.jsonl` et chaque étiquette, reprise refusée sauf `--allow-code-change` (rapport), empreinte sha256 du prompt et des paramètres du juge au manifeste et vérifiée à la reprise du juge.
+- Important · low→medium (second avis) · prompt sans consigne « contenu, pas ton » ni départage · corrigé : deux précisions, citées telles quelles dans l'amendement.
+- Nit · low (second avis) · état « arrêté au plafond » perdu hors passage du juge · corrigé : `judge_run.json` relu par le rapport.
+- Important · low (second avis) · pas de `temperature=0` · corrigé : température 0, enregistrée au manifeste.
+- Important · low (second avis) · erreur API en code 0, sans backoff · corrigé : arrêt après 3 refus d'authentification, code 4 et pas de rapport si tout échoue, attente doublée sur 429/529 (5 tentatives).
+- Nit · low (second avis) · ligne tronquée de `judge.jsonl` bloque la reprise · corrigé : ignorée et retirée avant l'ajout.
+- Nit · low (second avis) · `thresholds_sha` n'est pas une empreinte du contenu · corrigé : `thresholds_sha256` ajouté au manifeste, le sha du commit reste cité.
+- Important · low (second avis) · relecture des questions seulement déclarative · corrigé : juge sur 100 questions refusé sans `--questions-reviewed AAAA-MM-JJ` (date validée).
+- Nit · low (revue) · durée : l'essai mesure ~43 s par question pour les 7 bras (sorties steering longues), soit ~70-75 min de GPU pour le banc complet, pas ~40 min · signalé à l'orchestrateur.
+- Pre-existing · low (revue) · `tests/test_llama_integration.py` échoue sans les DLL CUDA dans le PATH (roue GPU) · laissé : environnement, hors story.
+
 ### Story 7.5: Lecture de l'humeur en direct dans la démo
 
 - **Given** une génération dans la démo, **When** les tokens sortent, **Then** une lecture de l'humeur est tracée à côté de la courbe de dose dans chaque colonne.
