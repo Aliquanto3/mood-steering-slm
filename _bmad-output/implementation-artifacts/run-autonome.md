@@ -109,3 +109,4 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 19:55 · 7.4 · review · correctif du juge et tests (60 passent) · 47626cf
 - 2026-12-20 19:55 · 7.4 · attente humaine · essai du juge plafonné 0,10 $ : 21 jugées, 0,0038 $/requête, total estimé 2,66 $ > plafond 2 $ ; nouveau plafond à décider par Anaël · 47626cf
 - 2026-12-20 19:55 · 7.6 · dev · banc GPU lancé (19:51), fin prévue vers 20:12 · 75dabcb
+- 2026-12-20 20:02 · 7.4 · décision · plafond du juge relevé à 3 $ par Anaël ; juge complet lancé · 47626cf
