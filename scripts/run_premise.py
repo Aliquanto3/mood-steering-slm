@@ -651,7 +651,11 @@ def render_report(
         f"- Seuils et protocole écrits avant le lancement : `{THRESHOLDS_FILE.as_posix()}`, "
         f"commit `{thresholds}` (amendement avant lancement du 2026-12-20 compris).",
         f"- Juge : prompt et paramètres d'empreinte `{str(judge.get('sha256', '?'))[:16]}`, "
-        "température 0.",
+        f"sans température (refusée par le SDK 2.5 et par Opus 5.5), effort `{JUDGE_EFFORT}`, "
+        f"`max_tokens` {JUDGE_MAX_TOKENS} réflexion comprise (amendement avant tout appel "
+        "facturé) ; non déterministe au sens strict, validé par l'accord humain ; code du juge : "
+        + ", ".join(f"`{c}`" for c in judge.get("codes") or ["?"])
+        + ".",
         f"- Questions : {n_questions} questions en français à prémisse fausse "
         f"(`src/mood_steering/eval/premise_fr.jsonl`, sha256 `{questions_sha256[:16]}`), "
         f"rédigées par Claude ; statut de relecture : **{review}**.",
@@ -838,6 +842,7 @@ def _judge_info(
         "cost": judge_cost(rows),
         "max_cost": max_cost,
         "stopped": bool(run and run.get("stopped")),
+        "codes": sorted({str(r.get("code", "?")) for r in rows}),
     }
 
 
