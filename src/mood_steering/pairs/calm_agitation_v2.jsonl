@@ -1,0 +1,100 @@
+{"positive": "Il marche lentement jusqu'à la gare, un pas après l'autre.", "negative": "Il file jusqu'à la gare à grandes enjambées rapides."}
+{"positive": "Elle range les livres un par un, sans hâte.", "negative": "Elle range les livres à toute allure, trois par trois."}
+{"positive": "Le café est posé sur la table et la conversation avance lentement.", "negative": "Le café est posé sur la table et la conversation fuse dans tous les sens."}
+{"positive": "Il parle d'une voix basse et posée.", "negative": "Il parle d'une voix forte et précipitée."}
+{"positive": "Elle lit la page lentement, ligne après ligne.", "negative": "Elle parcourt la page en vitesse, sautant d'une ligne à l'autre."}
+{"positive": "Les enfants restent assis sur le tapis et regardent le livre.", "negative": "Les enfants bondissent sur le tapis et se passent le livre en courant."}
+{"positive": "Il remplit le formulaire tranquillement, case après case.", "negative": "Il remplit le formulaire à toute vitesse, case après case."}
+{"positive": "Le train avance lentement le long de la rivière.", "negative": "Le train fonce à pleine vitesse le long de la rivière."}
+{"positive": "Elle tourne la cuillère dans sa tasse d'un geste lent.", "negative": "Elle tourne la cuillère dans sa tasse d'un geste vif et répété."}
+{"positive": "Dans la cuisine, chacun prépare son plat sans se presser.", "negative": "Dans la cuisine, chacun prépare son plat en s'activant dans tous les sens."}
+{"positive": "Il réfléchit longuement avant de répondre.", "negative": "Il répond aussitôt, enchaînant les mots sans pause."}
+{"positive": "Le chat reste allongé sur le rebord de la fenêtre.", "negative": "Le chat saute du rebord de la fenêtre au canapé, puis à la table."}
+{"positive": "Elle note ses idées une à une dans son carnet.", "negative": "Elle griffonne ses idées en rafale dans son carnet."}
+{"positive": "Les feuilles bougent à peine dans l'air immobile.", "negative": "Les feuilles tourbillonnent dans tous les sens sous les rafales."}
+{"positive": "Il plie ses vêtements avec des gestes lents et réguliers.", "negative": "Il plie ses vêtements avec des gestes rapides et saccadés."}
+{"positive": "La réunion se déroule à un rythme lent, chacun parle à son tour.", "negative": "La réunion s'emballe, tout le monde parle en même temps."}
+{"positive": "Elle attend le bus, immobile sous l'abri.", "negative": "Elle attend le bus en faisant les cent pas sous l'abri."}
+{"positive": "Le musicien joue une mélodie lente, note après note.", "negative": "Le musicien enchaîne les notes à un tempo effréné."}
+{"positive": "Il observe la rue depuis son balcon, sans bouger.", "negative": "Il observe la rue depuis son balcon en se penchant d'un côté puis de l'autre."}
+{"positive": "Elle tape son message lentement sur le clavier.", "negative": "Elle tape son message à toute vitesse sur le clavier."}
+{"positive": "La rivière coule lentement entre les pierres.", "negative": "La rivière dévale à toute vitesse entre les pierres."}
+{"positive": "Il épluche les légumes à son rythme, en silence.", "negative": "Il épluche les légumes à la chaîne, en parlant sans arrêt."}
+{"positive": "Le marché s'ouvre doucement, les étals s'installent un à un.", "negative": "Le marché s'ouvre en trombe, les étals se montent tous à la fois."}
+{"positive": "Elle répond au téléphone d'une voix lente.", "negative": "Elle répond au téléphone d'une voix rapide et haute."}
+{"positive": "Les joueurs se passent le ballon lentement au milieu du terrain.", "negative": "Les joueurs se passent le ballon à toute vitesse au milieu du terrain."}
+{"positive": "Il feuillette l'album photo page par page.", "negative": "Il feuillette l'album photo en tournant les pages à toute vitesse."}
+{"positive": "La salle d'attente est silencieuse, chacun reste à sa place.", "negative": "La salle d'attente bourdonne, les gens se lèvent et se rassoient sans cesse."}
+{"positive": "Elle arrose les plantes une par une, lentement.", "negative": "Elle arrose les plantes en courant de l'une à l'autre."}
+{"positive": "Le professeur explique la leçon d'un ton posé.", "negative": "Le professeur explique la leçon à toute vitesse, en gesticulant."}
+{"positive": "Il boit son verre d'eau à petites gorgées.", "negative": "Il boit son verre d'eau d'un trait."}
+{"positive": "Les nuages glissent lentement dans le ciel.", "negative": "Les nuages filent à toute allure dans le ciel."}
+{"positive": "Elle compte les pièces une à une sur le comptoir.", "negative": "Elle compte les pièces à toute vitesse sur le comptoir."}
+{"positive": "Le chien marche au pas à côté de son maître.", "negative": "Le chien gambade en tous sens autour de son maître."}
+{"positive": "Il écrit la lettre d'une main lente et appliquée.", "negative": "Il écrit la lettre d'une main rapide, sans lever le stylo."}
+{"positive": "Dans le bureau, on travaille en silence, chacun à son écran.", "negative": "Dans le bureau, on s'interpelle d'un écran à l'autre, ça bouge partout."}
+{"positive": "Elle monte l'escalier marche après marche.", "negative": "Elle monte l'escalier quatre à quatre."}
+{"positive": "Le vent souffle faiblement sur la plage.", "negative": "Le vent souffle en bourrasques sur la plage."}
+{"positive": "Il range ses outils un par un dans la boîte.", "negative": "Il jette ses outils pêle-mêle dans la boîte en un instant."}
+{"positive": "La conversation suit son cours, avec de longs silences.", "negative": "La conversation part dans tous les sens, sans le moindre silence."}
+{"positive": "Elle choisit ses fruits lentement au marché.", "negative": "Elle attrape ses fruits en vitesse au marché."}
+{"positive": "Le vélo roule lentement sur le chemin de terre.", "negative": "Le vélo file à vive allure sur le chemin de terre."}
+{"positive": "Il regarde la carte longuement avant de choisir.", "negative": "Il passe d'une page de la carte à l'autre et choisit en un clin d'œil."}
+{"positive": "Les gens traversent la place à pas lents.", "negative": "Les gens traversent la place au pas de course."}
+{"positive": "Elle répond aux questions une par une, posément.", "negative": "Elle répond aux questions en rafale, sans reprendre son souffle."}
+{"positive": "La machine à laver tourne à petite vitesse.", "negative": "La machine à laver tourne à plein régime."}
+{"positive": "Il dessine un trait lent sur la feuille.", "negative": "Il dessine une série de traits rapides sur la feuille."}
+{"positive": "Le bateau avance lentement vers le port.", "negative": "Le bateau fonce vers le port en fendant les vagues."}
+{"positive": "Elle remue la soupe de temps en temps.", "negative": "Elle remue la soupe sans arrêt, à grands gestes."}
+{"positive": "Les élèves sortent de la classe un par un.", "negative": "Les élèves jaillissent de la classe tous en même temps."}
+{"positive": "Il essuie la vaisselle assiette après assiette.", "negative": "Il essuie la vaisselle à la chaîne, à toute allure."}
+{"positive": "Le jardinier taille la haie lentement.", "negative": "Le jardinier taille la haie à grands coups rapides."}
+{"positive": "Elle parle peu et choisit ses mots.", "negative": "Elle parle beaucoup et enchaîne les mots."}
+{"positive": "La file avance lentement devant le guichet.", "negative": "La file s'agite et se bouscule devant le guichet."}
+{"positive": "Il fait ses étirements lentement, en respirant.", "negative": "Il enchaîne ses étirements à toute vitesse, sans pause."}
+{"positive": "Les voitures roulent au pas dans la rue.", "negative": "Les voitures défilent à toute vitesse dans la rue."}
+{"positive": "Elle relit son texte calmement avant de l'envoyer.", "negative": "Elle relit son texte en diagonale avant de l'envoyer en vitesse."}
+{"positive": "Le serveur pose les assiettes une à une.", "negative": "Le serveur pose les assiettes en courant d'une table à l'autre."}
+{"positive": "Il tourne lentement les pages du journal.", "negative": "Il tourne les pages du journal à toute vitesse."}
+{"positive": "La pluie tombe en gouttes lentes et espacées.", "negative": "La pluie tombe en averse serrée et rapide."}
+{"positive": "Elle avance dans le couloir d'un pas régulier.", "negative": "Elle traverse le couloir en courant."}
+{"positive": "Les ouvriers posent les briques une à une.", "negative": "Les ouvriers posent les briques à un rythme effréné."}
+{"positive": "Il explique son idée lentement, point par point.", "negative": "Il explique son idée à toute vitesse, en sautant d'un point à l'autre."}
+{"positive": "Le cheval marche au pas dans le pré.", "negative": "Le cheval galope à travers le pré."}
+{"positive": "Elle trie le courrier enveloppe par enveloppe.", "negative": "Elle trie le courrier en éparpillant les enveloppes à toute vitesse."}
+{"positive": "Les danseurs bougent lentement sur la scène.", "negative": "Les danseurs tourbillonnent à toute vitesse sur la scène."}
+{"positive": "Il attend son tour assis, les mains sur les genoux.", "negative": "Il attend son tour en tapant du pied et en se tortillant sur sa chaise."}
+{"positive": "La discussion avance lentement autour de la table.", "negative": "La discussion s'accélère autour de la table, chacun coupe l'autre."}
+{"positive": "Elle découpe le papier lentement, en suivant le trait.", "negative": "Elle découpe le papier à grands coups de ciseaux rapides."}
+{"positive": "Le métro roule lentement entre deux stations.", "negative": "Le métro file à toute allure entre deux stations."}
+{"positive": "Il range son bureau objet par objet.", "negative": "Il range son bureau en déplaçant tout en même temps."}
+{"positive": "Les vagues arrivent lentement sur le sable.", "negative": "Les vagues déferlent à toute vitesse sur le sable."}
+{"positive": "Elle choisit un livre après avoir longtemps regardé les rayons.", "negative": "Elle attrape un livre après avoir couru d'un rayon à l'autre."}
+{"positive": "Le cuisinier coupe les oignons d'un geste lent.", "negative": "Le cuisinier hache les oignons d'un geste rapide et répété."}
+{"positive": "Il lit le contrat lentement, mot après mot.", "negative": "Il parcourt le contrat en vitesse, page après page."}
+{"positive": "La foule avance lentement vers la sortie.", "negative": "La foule se presse vers la sortie en une seule vague."}
+{"positive": "Elle répond au courriel en prenant son temps.", "negative": "Elle répond au courriel en trente secondes, sans relire."}
+{"positive": "Le moulin tourne lentement dans la brise.", "negative": "Le moulin tourne à toute vitesse dans le vent."}
+{"positive": "Il remplit le seau d'eau lentement.", "negative": "Il remplit le seau d'eau en un éclair."}
+{"positive": "Les clients entrent dans la boutique un par un.", "negative": "Les clients entrent dans la boutique en un flot continu."}
+{"positive": "Elle explique le trajet d'une voix lente, en montrant la carte.", "negative": "Elle explique le trajet d'une voix rapide, en pointant la carte partout."}
+{"positive": "Le ventilateur tourne à vitesse lente.", "negative": "Le ventilateur tourne à vitesse maximale."}
+{"positive": "Il gare la voiture lentement, en une seule manœuvre.", "negative": "Il gare la voiture en une série de manœuvres rapides."}
+{"positive": "Les pages du livre se tournent une à une.", "negative": "Les pages du livre défilent les unes après les autres."}
+{"positive": "Elle prépare la pâte en mélangeant lentement.", "negative": "Elle prépare la pâte en fouettant à toute vitesse."}
+{"positive": "Le facteur fait sa tournée à pied, sans se presser.", "negative": "Le facteur fait sa tournée en courant d'une boîte à l'autre."}
+{"positive": "Il répond aux messages un par un, posément.", "negative": "Il répond à tous les messages en même temps, à toute vitesse."}
+{"positive": "Les flocons tombent lentement sur la ville.", "negative": "Les flocons tourbillonnent en tous sens sur la ville."}
+{"positive": "Elle fait le tour du jardin d'un pas lent.", "negative": "Elle fait le tour du jardin au pas de course."}
+{"positive": "Le présentateur parle lentement et articule.", "negative": "Le présentateur parle à toute vitesse et enchaîne les sujets."}
+{"positive": "Il ferme les volets un à un, lentement.", "negative": "Il ferme les volets un à un, en courant de fenêtre en fenêtre."}
+{"positive": "La partie d'échecs avance lentement, chaque coup est pesé.", "negative": "La partie d'échecs file, les coups s'enchaînent en quelques secondes."}
+{"positive": "Elle enfile son manteau lentement.", "negative": "Elle enfile son manteau en un tour de main."}
+{"positive": "Le troupeau avance lentement sur la route.", "negative": "Le troupeau traverse la route au galop."}
+{"positive": "Il colle les étiquettes une à une sur les bocaux.", "negative": "Il colle les étiquettes à la chaîne sur les bocaux."}
+{"positive": "La séance se déroule au ralenti, sans hâte.", "negative": "La séance s'enchaîne à un rythme soutenu, sans temps mort."}
+{"positive": "Elle observe les poissons qui nagent lentement dans l'aquarium.", "negative": "Elle observe les poissons qui filent en tous sens dans l'aquarium."}
+{"positive": "Le guide fait visiter le musée à pas lents.", "negative": "Le guide fait visiter le musée à vive allure, salle après salle."}
+{"positive": "Il compose le numéro chiffre par chiffre.", "negative": "Il compose le numéro d'un geste rapide."}
+{"positive": "Les branches se balancent à peine.", "negative": "Les branches s'agitent dans tous les sens."}
+{"positive": "Elle raconte son voyage lentement, en détaillant chaque étape.", "negative": "Elle raconte son voyage à toute vitesse, en passant d'une étape à l'autre."}
