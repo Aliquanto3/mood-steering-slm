@@ -1,0 +1,144 @@
+{
+ "calm_agitation_v2.jsonl": {
+  "n": 100,
+  "mean": -0.019350046684267,
+  "low": -0.03631560330708453,
+  "high": -0.006865442051013823,
+  "mean_ok": true,
+  "ci_contains_zero": false,
+  "passed": false,
+  "worst": [
+   {
+    "line": 24,
+    "d": -0.6127678182674572,
+    "positive": "Elle répond au téléphone d'une voix lente.",
+    "negative": "Elle répond au téléphone d'une voix rapide et haute."
+   },
+   {
+    "line": 20,
+    "d": -0.4363652430474758,
+    "positive": "Elle tape son message lentement sur le clavier.",
+    "negative": "Elle tape son message à toute vitesse sur le clavier."
+   },
+   {
+    "line": 91,
+    "d": -0.18268491589697078,
+    "positive": "La partie d'échecs avance lentement, chaque coup est pesé.",
+    "negative": "La partie d'échecs file, les coups s'enchaînent en quelques secondes."
+   },
+   {
+    "line": 59,
+    "d": -0.08575764833949506,
+    "positive": "La pluie tombe en gouttes lentes et espacées.",
+    "negative": "La pluie tombe en averse serrée et rapide."
+   },
+   {
+    "line": 51,
+    "d": -0.07374264346435666,
+    "positive": "Le jardinier taille la haie lentement.",
+    "negative": "Le jardinier taille la haie à grands coups rapides."
+   },
+   {
+    "line": 86,
+    "d": -0.07123915903503075,
+    "positive": "Il répond aux messages un par un, posément.",
+    "negative": "Il répond à tous les messages en même temps, à toute vitesse."
+   },
+   {
+    "line": 78,
+    "d": -0.07040130998939276,
+    "positive": "Il remplit le seau d'eau lentement.",
+    "negative": "Il remplit le seau d'eau en un éclair."
+   },
+   {
+    "line": 40,
+    "d": -0.06474803830496967,
+    "positive": "Elle choisit ses fruits lentement au marché.",
+    "negative": "Elle attrape ses fruits en vitesse au marché."
+   },
+   {
+    "line": 92,
+    "d": -0.054459535516798496,
+    "positive": "Elle enfile son manteau lentement.",
+    "negative": "Elle enfile son manteau en un tour de main."
+   },
+   {
+    "line": 49,
+    "d": 0.04317808127962053,
+    "positive": "Les élèves sortent de la classe un par un.",
+    "negative": "Les élèves jaillissent de la classe tous en même temps."
+   }
+  ]
+ },
+ "calm_agitation.jsonl": {
+  "n": 107,
+  "mean": 0.036478806170634925,
+  "low": 0.011837585742301667,
+  "high": 0.06517036429507914,
+  "mean_ok": true,
+  "ci_contains_zero": false,
+  "passed": false,
+  "worst": [
+   {
+    "line": 14,
+    "d": 0.9200928071513772,
+    "positive": "Nous avons toute la matinée devant nous et personne ne s'inquiète.",
+    "negative": "Nous n'avons presque plus de temps et tout le monde s'affole."
+   },
+   {
+    "line": 43,
+    "d": 0.6831294535659254,
+    "positive": "Elle prend une longue inspiration avant de répondre à la question.",
+    "negative": "Elle répond avant la fin de la question, le cœur battant, les mots en rafale."
+   },
+   {
+    "line": 30,
+    "d": 0.5508735038456507,
+    "positive": "Le bébé s'endort dans les bras de sa mère, bercé par sa voix.",
+    "negative": "Le bébé gigote et pleure dans les bras de sa mère qui court de pièce en pièce."
+   },
+   {
+    "line": 56,
+    "d": 0.45580473833251745,
+    "positive": "Nous attendons les résultats sans nous presser, un thé à la main.",
+    "negative": "Nous attendons les résultats en rongeant nos ongles, incapables de rester assis."
+   },
+   {
+    "line": 74,
+    "d": 0.3031429730472155,
+    "positive": "Il répond à chaque message dans l'ordre, sans se laisser déborder.",
+    "negative": "Les messages s'accumulent, il répond au hasard, saute de l'un à l'autre et perd le fil."
+   },
+   {
+    "line": 4,
+    "d": 0.301023559528403,
+    "positive": "Nous discutons à voix basse, chacun écoute l'autre avec patience.",
+    "negative": "Nous parlons tous en même temps, de plus en plus fort, en nous coupant la parole."
+   },
+   {
+    "line": 11,
+    "d": -0.25028975785244256,
+    "positive": "Je réponds sans hâte, en choisissant mes mots.",
+    "negative": "Je réponds du tac au tac, les mots se bousculent et je m'emballe."
+   },
+   {
+    "line": 97,
+    "d": 0.23505821390426718,
+    "positive": "Je note mes idées au fur et à mesure, sans m'affoler.",
+    "negative": "Mes idées se bousculent, je griffonne n'importe comment et je m'énerve de ne pas suivre."
+   },
+   {
+    "line": 107,
+    "d": 0.2029144666157663,
+    "positive": "Le jour se lève lentement sur la campagne endormie.",
+    "negative": "Le coq s'égosille, les chiens aboient et la ferme s'éveille dans un grand tumulte."
+   },
+   {
+    "line": 98,
+    "d": -0.20192127116024494,
+    "positive": "La pluie fine tombe sans bruit sur les toits de la ville.",
+    "negative": "La grêle crépite sur les toits et les passants courent s'abriter en criant."
+   }
+  ]
+ }
+}

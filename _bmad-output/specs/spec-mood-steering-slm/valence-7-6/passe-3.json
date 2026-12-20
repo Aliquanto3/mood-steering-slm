@@ -1,0 +1,73 @@
+{
+ "calm_agitation_v2.jsonl": {
+  "n": 100,
+  "mean": 0.00097452555433847,
+  "low": -0.005119638241332721,
+  "high": 0.009472983231011313,
+  "mean_ok": true,
+  "ci_contains_zero": true,
+  "passed": true,
+  "worst": [
+   {
+    "line": 24,
+    "d": 0.25079161737812683,
+    "positive": "Elle répond au téléphone d'une voix posée et égale.",
+    "negative": "Elle répond au téléphone d'une voix vive et pressée."
+   },
+   {
+    "line": 20,
+    "d": 0.2484292275039479,
+    "positive": "Elle tape son message sur le clavier, une touche après l'autre, posément.",
+    "negative": "Elle tape son message sur le clavier, les doigts filant sur les touches."
+   },
+   {
+    "line": 86,
+    "d": -0.07123915903503075,
+    "positive": "Il répond aux messages un par un, posément.",
+    "negative": "Il répond à tous les messages en même temps, à toute vitesse."
+   },
+   {
+    "line": 49,
+    "d": 0.04317808127962053,
+    "positive": "Les élèves sortent de la classe un par un.",
+    "negative": "Les élèves jaillissent de la classe tous en même temps."
+   },
+   {
+    "line": 64,
+    "d": -0.037457261234521866,
+    "positive": "Elle trie le courrier enveloppe par enveloppe.",
+    "negative": "Elle trie le courrier en éparpillant les enveloppes à toute vitesse."
+   },
+   {
+    "line": 56,
+    "d": -0.028532817028462887,
+    "positive": "Elle relit son texte calmement avant de l'envoyer.",
+    "negative": "Elle relit son texte en diagonale avant de l'envoyer en vitesse."
+   },
+   {
+    "line": 14,
+    "d": -0.02762389148119837,
+    "positive": "Les feuilles bougent à peine dans l'air immobile.",
+    "negative": "Les feuilles tourbillonnent dans tous les sens sous les rafales."
+   },
+   {
+    "line": 87,
+    "d": -0.02685313089750707,
+    "positive": "Les flocons tombent lentement sur la ville.",
+    "negative": "Les flocons tourbillonnent en tous sens sur la ville."
+   },
+   {
+    "line": 72,
+    "d": 0.025991732720285654,
+    "positive": "Elle choisit un livre après avoir longtemps regardé les rayons.",
+    "negative": "Elle attrape un livre après avoir couru d'un rayon à l'autre."
+   },
+   {
+    "line": 42,
+    "d": -0.02559284190647304,
+    "positive": "Il regarde la carte longuement avant de choisir.",
+    "negative": "Il passe d'une page de la carte à l'autre et choisit en un clin d'œil."
+   }
+  ]
+ }
+}
