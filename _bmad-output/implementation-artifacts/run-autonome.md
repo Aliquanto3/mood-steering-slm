@@ -92,3 +92,7 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 18:19 · 7.5 · dev · fini ; pic cb_eval réussi (activation, +17,6 % de latence par token, couche 16) · 40c2b0b
 - 2026-12-20 18:19 · 7.5 · second-avis · lancé · 40c2b0b
 - 2026-12-20 18:19 · 7.6 · second-avis · lancé · 4f24989
+- 2026-12-20 18:37 · 7.6 · second-avis · 8 constats (5 medium) ; 5 paires hors description réécrites, porte passe 3 passée (+0,001 [-0,005 ; +0,010]) · 461c4f8
+- 2026-12-20 18:37 · 7.6 · décision · vecteur v2 régénéré sur les paires finales (sha paires 9d71a973…, -c 1024 faute de RAM) · 461c4f8
+- 2026-12-20 18:37 · 7.6 · review · 3 Important et 2 Nit corrigés (porte bloquante, lien paires-vecteur, historique des passes) · 75dabcb
+- 2026-12-20 18:37 · 7.5 · second-avis · 4 medium (couche lue dans la plage injectée, NaN, couche non bornée, layout ggml) ; review lancée · 40c2b0b
