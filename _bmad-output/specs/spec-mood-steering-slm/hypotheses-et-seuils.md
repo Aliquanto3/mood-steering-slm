@@ -30,3 +30,19 @@ Mêmes items pour tous : neutre ; prompt joyeux ; steering à plusieurs doses po
 
 - Bras : modèle d'origine ; GGUF édité (chirurgie, `slm-weight-editing`) ; modèle d'origine avec ablation dosable à l'inférence de la même direction.
 - Mesures : taux de réponses tronquées au plafond de tokens ; exactitude. `slm-quality-bench` mesure le bras chirurgie, le banc maison les autres, même protocole.
+
+## Lot veille 2026-12 (epic 7)
+
+Seuils écrits et commités avant chaque lancement ; le manifeste de chaque lot enregistre le sha de ce fichier. Aucun résultat gelé n'est modifié : ces lots ne changent pas le verdict de `docs/rapport-verdict.md`.
+
+### H1-c : cohérence égale (story 7.2, analyse secondaire)
+
+**Statut : analyse secondaire sur données déjà vues.** Le ton hors sorties dégénérées est déjà publié dans `docs/rapport-verdict.md` : ce lot n'est pas confirmatoire et n'amende pas le verdict.
+
+- Données : sorties gelées de `data/runs/campagne-3-5` (4B, 2B, 0.8B ; phases ton et ton sous consigne neutre), scores par sortie déjà calculés. Aucune génération, aucun appel payant.
+- Cohérence : `is_coherent` du pic 1.4 (règle inchangée) ; les refus d'assistant (`is_refusal`) sont traités comme cohérents mais rapportés à part.
+- Mesure (a) « ton conditionnel » : ton moyen sur les seules sorties cohérentes du bras.
+- Mesure (b) « score combiné » : ton × cohérence, une sortie dégénérée vaut 0 ; moyenne sur toutes les sorties (dénominateur constant, 100 par bras).
+- H1-c : règle H1 inchangée (plage de doses positives avec max ≥ 1,5 × min dont l'IC95 recouvre celui du prompt joyeux, perte d'exactitude ≤ 5 points ; pôle négatif significatif par `ic_non_overlap`), appliquée séparément à (a) et (b). IC95 bootstrap sur les items, mêmes paramètres que le banc.
+- H4-c : règle H4 inchangée (borne basse de l'IC95 apparié de l'écart des baisses > 0), appliquée à (b).
+- Lecture attendue, écrite avant calcul : aux doses positives (≤ 4 % de sorties dégénérées sur le 4B) H1-c ne devrait pas différer de H1 ; l'effet porte sur le pôle négatif, où (b) réduit l'écart au neutre de la part des sorties dégénérées.
