@@ -81,3 +81,6 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 17:52 · 7.3 · banc · lancé sur la tour (GPU), sortie data/runs/temoin-7-3 · 231f5a1
 - 2026-12-20 17:52 · 7.4 · décision · 100 questions validées par Anaël (relecture du 2026-12-20) · 2adae3a
 - 2026-12-20 17:53 · 7.4 · review · passe 1 (Opus) : 6 Important corrigés, amendement avant lancement 4639639 ; banc réestimé 70 à 75 min GPU + ~1,4 $ · 1e3d3dc
+- 2026-12-20 17:56 · 7.4 · décision · go d'Anaël pour le banc (génération après 7.3, juge dès la clé API remise) · 1e3d3dc
+- 2026-12-20 17:56 · 7.4 · PR · #40 en brouillon · 1e3d3dc
+- 2026-12-20 17:56 · 7.4 · blocked · ANTHROPIC_API_KEY vide dans .env, absente de l'environnement : juge en attente d'Anaël · 1e3d3dc
