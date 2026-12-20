@@ -103,3 +103,4 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 19:23 · 7.3 · CI · verte (6 jobs) · bc8cc92
 - 2026-12-20 19:23 · 7.3 · fusion · PR #39 MERGED 44d45ef
 - 2026-12-20 19:23 · 7.4 · dev · génération + juge lancés sur GPU (19:20) · 1e3d3dc
+- 2026-12-20 19:24 · 7.6 · décision · banc GPU approuvé par Anaël (~25 min, 0 $), démarrage automatique à la fin de la génération 7.4 · 75dabcb
