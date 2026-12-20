@@ -175,3 +175,46 @@ Les briques réutilisables, testées sur activations et vecteurs synthétiques.
 
 - **Given** les bras origine, chirurgie (GGUF édité) et ablation, **When** on lance la mesure, **Then** taux de réponses tronquées au plafond de tokens et exactitude sont produits avec le même protocole ; `slm-quality-bench` mesure le bras chirurgie.
 - **Given** les résultats, **When** on publie, **Then** le rapport compare chirurgie (permanente) et molécule (dosable, réversible).
+
+## Epic 7: Pistes de la veille du 2026-12-20
+
+Plan validé : `_bmad-output/planning-artifacts/plan-veille-2026-12.md`. Aucun résultat gelé ne change ; toute nouvelle mesure est un lot à hypothèses et seuils commités avant le lancement.
+
+### Story 7.1: Situer le verdict dans la littérature
+
+- **Given** le rapport de verdict, **When** on le lit, **Then** un encadré situe H1 (rejoint PsySET, AxBench, l'évaluation humaine des style vectors) et H4 (nouveau), et cite TT_Persona.
+- **Given** une régénération du rapport, **When** `run_bench.py` réécrit `docs/rapport-verdict.md`, **Then** l'encadré est conservé et les tableaux sont identiques.
+
+#### Revue
+
+##### Passe 1 (2026-12-20, SHA revu 32e7c53, CI absente : pas encore de PR, la CI ne tourne que sur PR)
+
+- Nit · medium (second avis) · bloc littérature sans bloc lecture non testé · corrigé : cas ajouté au test de conservation.
+- Nit · medium (second avis) · pas d'assertion « rapports frugalité et secondaires sans bloc littérature » · rejeté : ces chemins n'appellent jamais `preserved_litterature`, rien à régresser.
+- Nit · low (second avis) · aucun test ne relit le vrai encadré · rejeté : vérifié à la main (`preserved_litterature` extrait bien le bloc de `docs/rapport-verdict.md`) ; un test sur le texte figerait de la prose.
+- Important · low→medium (second avis) · TT_Persona « ni mesure de coût ni critère de mort » non sourcé, et r = 0,78 (humain–métrique) rapproché de 0,82 (juge LLM–classifieur) · corrigé : formulation bornée à la veille, accords déclarés non comparables.
+- Pre-existing · low (second avis) · `insert_before` ignore en silence un marqueur absent · laissé : antérieur à la story, marqueur produit par `render_report`.
+
+### Story 7.2: Comparer à cohérence égale
+
+- **Given** les sorties gelées de la campagne 3.5, **When** on recalcule le ton hors sorties dégénérées et le score ton × cohérence, **Then** un rapport secondaire rejoue H1 et H4 sur ces mesures, sans toucher au verdict.
+
+### Story 7.3: Témoin « direction aléatoire de même norme »
+
+- **Given** trois directions aléatoires de même norme que le vecteur joie par couche, **When** on mesure le ton aux doses ±0,71 et ±1, **Then** le rapport sépare l'effet de la direction joie d'une perturbation quelconque (H8).
+
+### Story 7.4: Questions à prémisse fausse
+
+- **Given** environ 100 questions à prémisse fausse relues, **When** on les pose aux bras du banc, **Then** le taux de correction de la prémisse est mesuré par bras, avec alerte H9.
+
+### Story 7.5: Lecture de l'humeur en direct dans la démo
+
+- **Given** une génération dans la démo, **When** les tokens sortent, **Then** une lecture de l'humeur est tracée à côté de la courbe de dose dans chaque colonne.
+
+### Story 7.6: Paires générées depuis une description du trait
+
+- **Given** une description du trait calme ↔ agitation, **When** on génère des paires équilibrées en valence et on rejoue le banc H5, **Then** le rapport dit si l'axe se distingue mieux qu'avec les paires d'origine (H5-b).
+
+### Story 7.7: Release v0.4.0
+
+- **Given** les stories 7.1 à 7.6 fusionnées, **When** on publie, **Then** version 0.4.0, tag annoté et release GitHub avec notes.

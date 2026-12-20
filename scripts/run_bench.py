@@ -98,6 +98,8 @@ ENERGY_ROUND_ORDER = (
 )
 LECTURE_START = "<!-- lecture -->"
 LECTURE_END = "<!-- /lecture -->"
+LITTERATURE_START = "<!-- litterature -->"
+LITTERATURE_END = "<!-- /litterature -->"
 
 # --- prompts de ton ---------------------------------------------------------------------------
 # Tâches ouvertes et neutres : le prompt n'impose aucun ton, et aucune ne demande au modèle de
@@ -1255,13 +1257,22 @@ def insert_before(md: str, marker: str, block: str) -> str:
     return md if i < 0 else md[:i] + block + "\n" + md[i:]
 
 
-def preserved_lecture(path: Path) -> str | None:
-    """Bloc rédigé à la main entre les marqueurs, conservé d'une génération à l'autre."""
+def _preserved_block(path: Path, start: str, end: str) -> str | None:
     if not Path(path).exists():
         return None
     text = Path(path).read_text(encoding="utf-8")
-    m = re.search(re.escape(LECTURE_START) + r".*?" + re.escape(LECTURE_END), text, re.DOTALL)
+    m = re.search(re.escape(start) + r".*?" + re.escape(end), text, re.DOTALL)
     return m.group(0) if m else None
+
+
+def preserved_lecture(path: Path) -> str | None:
+    """Bloc rédigé à la main entre les marqueurs, conservé d'une génération à l'autre."""
+    return _preserved_block(path, LECTURE_START, LECTURE_END)
+
+
+def preserved_litterature(path: Path) -> str | None:
+    """Encadré « Ce que dit la littérature », rédigé à la main, conservé de même."""
+    return _preserved_block(path, LITTERATURE_START, LITTERATURE_END)
 
 
 def compute_minutes(out: Path, spec: ModelSpec) -> float:
@@ -1480,9 +1491,9 @@ def build_reports(
             + method_section(spec, protocol, manifest, runtime, minutes, judges[spec.key])
             + rest
         )
-        lecture = preserved_lecture(report)
-        if lecture:
-            md = insert_before(md, "## Mesures par bras", lecture + "\n")
+        kept = [b for b in (preserved_lecture(report), preserved_litterature(report)) if b]
+        if kept:
+            md = insert_before(md, "## Mesures par bras", "\n\n".join(kept) + "\n")
         md = insert_before(md, "## H1 : effet dosable", sections[spec.key])
         Path(report).parent.mkdir(parents=True, exist_ok=True)
         Path(report).write_text(md, encoding="utf-8", newline="\n")
