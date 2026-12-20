@@ -73,3 +73,7 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 17:36 · 7.3 · review · passe 1 (Opus) : aucun Important ; garde-fous de reprise, amendement r avant lancement · 231f5a1
 - 2026-12-20 17:36 · 7.3 · PR · brouillon ouvert, banc en attente du go d'Anaël · 231f5a1
 - 2026-12-20 17:36 · 7.3 · attente humaine · go du banc (1 h 15 à 1 h 30 GPU, 0 $) · 231f5a1
+- 2026-12-20 17:38 · 7.4 · dev · fini, 39 tests ; essai juge en échec 401 (clé API refusée), génération ~3 s/sortie · aa8dcbf
+- 2026-12-20 17:38 · 7.4 · blocked · clé ANTHROPIC_API_KEY du .env refusée (401) : à renouveler par Anaël avant le juge · aa8dcbf
+- 2026-12-20 17:38 · 7.4 · second-avis · lancé · aa8dcbf
+- 2026-12-20 17:38 · 7.5 · dev · lancé (pic cb_eval borné à 2 h) · 5eaa7a9
