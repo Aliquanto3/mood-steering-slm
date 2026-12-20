@@ -84,3 +84,6 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 17:56 · 7.4 · décision · go d'Anaël pour le banc (génération après 7.3, juge dès la clé API remise) · 1e3d3dc
 - 2026-12-20 17:56 · 7.4 · PR · #40 en brouillon · 1e3d3dc
 - 2026-12-20 17:56 · 7.4 · blocked · ANTHROPIC_API_KEY vide dans .env, absente de l'environnement : juge en attente d'Anaël · 1e3d3dc
+- 2026-12-20 18:11 · 7.4 · décision · clé API remise par Anaël, vérifiée (liste des modèles) ; blocage levé · 1e3d3dc
+- 2026-12-20 18:11 · 7.6 · décision · paires rédigées dans la session (choix d'Anaël), seuils H5-b commités avant calcul · 55bf0a3
+- 2026-12-20 18:11 · 7.6 · dev · lancé (porte de valence sur CPU, pas de banc) · 55bf0a3
