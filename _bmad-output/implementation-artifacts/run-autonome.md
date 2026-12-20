@@ -70,3 +70,6 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 17:32 · 7.2 · CI · verte (6 jobs) · d57412e
 - 2026-12-20 17:32 · 7.2 · fusion · PR #38 MERGED · 5eaa7a9
 - 2026-12-20 17:32 · 7.4 · dev · lancé · 2adae3a
+- 2026-12-20 17:36 · 7.3 · review · passe 1 (Opus) : aucun Important ; garde-fous de reprise, amendement r avant lancement · 231f5a1
+- 2026-12-20 17:36 · 7.3 · PR · brouillon ouvert, banc en attente du go d'Anaël · 231f5a1
+- 2026-12-20 17:36 · 7.3 · attente humaine · go du banc (1 h 15 à 1 h 30 GPU, 0 $) · 231f5a1
