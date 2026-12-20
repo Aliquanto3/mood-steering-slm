@@ -67,3 +67,6 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 17:30 · 7.3 · second-avis · 0 high, 1 medium (sha du code non vérifié à la reprise) · f60a293
 - 2026-12-20 17:30 · 7.3 · review · lancée · f60a293
 - 2026-12-20 17:30 · 7.2 · PR · ouverte · d57412e
+- 2026-12-20 17:32 · 7.2 · CI · verte (6 jobs) · d57412e
+- 2026-12-20 17:32 · 7.2 · fusion · PR #38 MERGED · 5eaa7a9
+- 2026-12-20 17:32 · 7.4 · dev · lancé · 2adae3a
