@@ -96,3 +96,6 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 18:37 · 7.6 · décision · vecteur v2 régénéré sur les paires finales (sha paires 9d71a973…, -c 1024 faute de RAM) · 461c4f8
 - 2026-12-20 18:37 · 7.6 · review · 3 Important et 2 Nit corrigés (porte bloquante, lien paires-vecteur, historique des passes) · 75dabcb
 - 2026-12-20 18:37 · 7.5 · second-avis · 4 medium (couche lue dans la plage injectée, NaN, couche non bornée, layout ggml) ; review lancée · 40c2b0b
+- 2026-12-20 19:05 · 7.5 · review · 4 medium corrigés, couche lue par défaut après la plage injectée (25 sur le 4B) · babb0e7
+- 2026-12-20 19:05 · 7.5 · CI · verte (6 jobs) · babb0e7
+- 2026-12-20 19:05 · 7.5 · fusion · PR #41 MERGED · 7d14680
