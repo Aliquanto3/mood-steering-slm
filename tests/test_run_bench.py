@@ -384,6 +384,11 @@ def test_litterature_block_kept_after_lecture_and_output_otherwise_identical(tmp
     assert both.index(lecture) < both.index(litt) < both.index(marker)
     assert both.replace(litt + "\n\n", "") == only_lecture
 
+    # bloc litterature seul, sans bloc lecture : conservé à l'identique
+    litt_only = base.replace(marker, litt + "\n\n" + marker)
+    report.write_text(litt_only, encoding="utf-8")
+    assert regenerate() == litt_only
+
     # l'ancien rapport sans aucun bloc : rien ne change
     report.write_text(base, encoding="utf-8")
     assert regenerate() == base

@@ -185,6 +185,16 @@ Plan validé : `_bmad-output/planning-artifacts/plan-veille-2026-12.md`. Aucun r
 - **Given** le rapport de verdict, **When** on le lit, **Then** un encadré situe H1 (rejoint PsySET, AxBench, l'évaluation humaine des style vectors) et H4 (nouveau), et cite TT_Persona.
 - **Given** une régénération du rapport, **When** `run_bench.py` réécrit `docs/rapport-verdict.md`, **Then** l'encadré est conservé et les tableaux sont identiques.
 
+#### Revue
+
+##### Passe 1 (2026-12-20, SHA revu 32e7c53, CI absente : pas encore de PR, la CI ne tourne que sur PR)
+
+- Nit · medium (second avis) · bloc littérature sans bloc lecture non testé · corrigé : cas ajouté au test de conservation.
+- Nit · medium (second avis) · pas d'assertion « rapports frugalité et secondaires sans bloc littérature » · rejeté : ces chemins n'appellent jamais `preserved_litterature`, rien à régresser.
+- Nit · low (second avis) · aucun test ne relit le vrai encadré · rejeté : vérifié à la main (`preserved_litterature` extrait bien le bloc de `docs/rapport-verdict.md`) ; un test sur le texte figerait de la prose.
+- Important · low→medium (second avis) · TT_Persona « ni mesure de coût ni critère de mort » non sourcé, et r = 0,78 (humain–métrique) rapproché de 0,82 (juge LLM–classifieur) · corrigé : formulation bornée à la veille, accords déclarés non comparables.
+- Pre-existing · low (second avis) · `insert_before` ignore en silence un marqueur absent · laissé : antérieur à la story, marqueur produit par `render_report`.
+
 ### Story 7.2: Comparer à cohérence égale
 
 - **Given** les sorties gelées de la campagne 3.5, **When** on recalcule le ton hors sorties dégénérées et le score ton × cohérence, **Then** un rapport secondaire rejoue H1 et H4 sur ces mesures, sans toucher au verdict.

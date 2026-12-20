@@ -46,9 +46,9 @@ Veille du 2026-12-20 (`docs/veille-concurrence-2026-12-20.md`). Elle situe le ve
 - **H1 (rejetée) rejoint la littérature, ce n'est pas une découverte.** Le steering n'égale le ton du prompt qu'à une seule dose (+1). Trois travaux vont dans le même sens :
   - PsySET (https://arxiv.org/abs/2510.04484, ACL 2026) : le prompt fonctionne toujours mais dose mal l'intensité ; les vecteurs dosent finement mais dégradent un peu la qualité ;
   - AxBench (https://arxiv.org/abs/2501.17148) : le prompt arrive premier en pilotage sur Gemma-2 ;
-  - évaluation humaine des style vectors (https://arxiv.org/abs/2601.21505) : une dose modérée amplifie l'émotion sans casser le texte ; l'accord humain–métrique est de r = 0,78, à rapprocher de notre accord juge–classifieur de 0,82.
+  - évaluation humaine des style vectors (https://arxiv.org/abs/2601.21505) : une dose modérée amplifie l'émotion sans casser le texte ; l'accord entre jugements humains et métrique automatique y est de r = 0,78. Notre accord juge–classifieur (0,82) n'est pas de même nature (un juge LLM face au classifieur, sans jugement humain) : les deux chiffres ne se comparent pas directement.
 - **H4 (tenue) n'a pas d'équivalent parmi les travaux relevés par la veille** : aucun ne teste la résistance du pilotage à une consigne contraire. Sous la consigne neutre, le ton du prompt passe de 0,75 à 0,05, celui du steering +1 de 0,70 à 0,58.
-- **TT_Persona** (https://github.com/TTDiang2/TT_Persona) recoupe le projet : même modèle (Qwen3.5-4B), vecteurs par différence de moyennes, mode GGUF par les vecteurs de contrôle de llama-server, page « Compare » proche de notre démo à trois colonnes. Il ne publie ni mesure de coût (exactitude, complaisance, énergie) ni critère de mort.
+- **TT_Persona** (https://github.com/TTDiang2/TT_Persona) recoupe le projet : même modèle (Qwen3.5-4B), vecteurs par différence de moyennes, mode GGUF par les vecteurs de contrôle de llama-server, page « Compare » proche de notre démo à trois colonnes. La veille ne lui relève ni mesure de coût (exactitude, complaisance, énergie) ni test de résistance à une consigne contraire.
 
 **Le vecteur ne bat pas le prompt, mais il tient quand le prompt cède.**
 <!-- /litterature -->
