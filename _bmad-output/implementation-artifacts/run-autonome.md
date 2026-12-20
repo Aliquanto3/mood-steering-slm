@@ -112,3 +112,5 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 20:02 · 7.4 · décision · plafond du juge relevé à 3 $ par Anaël ; juge complet lancé · 47626cf
 - 2026-12-20 20:11 · 7.6 · dev · banc fini (19:51 → 20:10, exit 0), H5-b partielle ((1) |cos| 0,16 tenu ; (2) non tenue), lecture rédigée · 6f67bc0
 - 2026-12-20 20:11 · 7.6 · review · PR #42 ouverte, CI en cours · a217302
+- 2026-12-20 20:13 · 7.6 · CI · verte (6 jobs) · a217302
+- 2026-12-20 20:13 · 7.6 · fusion · PR #42 MERGED ca862ff
