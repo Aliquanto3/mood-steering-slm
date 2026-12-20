@@ -47,3 +47,9 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 ## Journal
 
 - 2026-12-20 17:15 · run · décision · plan validé par Anaël, recommandations retenues · —
+- 2026-12-20 17:19 · 7.2 · décision · seuils H1-c commités avant calcul · 075f8e8
+- 2026-12-20 17:19 · 7.1 · dev · fini, encadré + bloc préservé, 95 tests verts · 32e7c53
+- 2026-12-20 17:19 · 7.2 · dev · lancé · 075f8e8
+- 2026-12-20 17:19 · 7.3 · décision · seuils H8 commités (seuils-lot-7-3.md) · d0cc9f1
+- 2026-12-20 17:19 · 7.4 · décision · seuils H9 et 100 questions commités, relecture d'Anaël attendue · 2adae3a
+- 2026-12-20 17:19 · 7.1 · second-avis · lancé · 32e7c53
