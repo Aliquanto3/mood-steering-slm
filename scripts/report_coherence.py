@@ -4,7 +4,8 @@ Analyse secondaire sur les sorties gelées de ``data/runs/campagne-3-5`` : aucun
 aucun appel payant, rien n'est écrit sous ``data/``. Les règles H1 et H4 sont celles du banc
 (``mood_steering.eval.report``), appliquées à des scores de ton recalculés.
 
-Usage : ``uv run python scripts/report_coherence.py [--runs DIR] [--out FICHIER]``
+Usage : ``uv run --extra eval python scripts/report_coherence.py [--runs DIR] [--out FICHIER]``
+(l'extra ``eval`` fournit pyarrow, requis pour relire Global-MMLU-Lite depuis le cache).
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import argparse
 import json
 import subprocess
 import sys
+import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,7 +27,6 @@ import run_bench as rb  # noqa: E402
 from mood_steering.eval.accuracy import McqItem, score_accuracy  # noqa: E402
 from mood_steering.eval.coherence import (  # noqa: E402
     combine_by_item,
-    conditional_tone,
     fmt_optional,
     keep_coherent,
 )
@@ -46,6 +47,7 @@ SPEC_FILE = Path("_bmad-output") / "specs" / "spec-mood-steering-slm" / "hypothe
 DEFAULT_RUNS = Path("data") / "runs" / "campagne-3-5"
 DEFAULT_OUT = Path("docs") / "rapport-coherence.md"
 CORE_KEY = "4b"
+MCQ_SOURCE = "Global-MMLU-Lite fr (CohereLabs/Global-MMLU-Lite)"
 
 
 @dataclass(frozen=True)
@@ -60,15 +62,33 @@ class ArmData:
     neutral_coherent: dict[str, bool]
 
 
+class MissingDataError(RuntimeError):
+    """Sorties ou scores gelés manquants ou désalignés : le calcul serait faux, pas partiel."""
+
+
+def _phase_data(
+    out: Path, spec: rb.ModelSpec, scores: Mapping[str, Any], phase: str, arm: str
+) -> tuple[dict[str, list[float]], dict[str, tuple[bool, bool]]]:
+    rows = rb._rows(out, spec, phase, arm)
+    if not rows:
+        raise MissingDataError(f"{spec.model_id} : sorties {phase}/{arm}.jsonl absentes ou vides")
+    s = scores.get(phase, {}).get(arm)
+    if not s:
+        raise MissingDataError(f"{spec.model_id} : scores {phase}/{arm} absents de scores.json")
+    flags = {r["item_id"]: rb.output_flags(r["output"]) for r in rows}
+    if set(flags) != set(s):
+        raise MissingDataError(
+            f"{spec.model_id} : {phase}/{arm}, items des sorties et des scores différents"
+        )
+    return s, flags
+
+
 def load_arm_data(out: Path, spec: rb.ModelSpec, scores: Mapping[str, Any]) -> dict[str, ArmData]:
+    """Lève ``MissingDataError`` si un bras n'a pas ses sorties ou ses scores, au complet."""
     data: dict[str, ArmData] = {}
     for arm in spec.arms():
-        tone_rows = rb._rows(out, spec, rb.PHASE_TONE, arm.name) or []
-        neutral_rows = rb._rows(out, spec, rb.PHASE_TONE_NEUTRAL, arm.name) or []
-        flags = {r["item_id"]: rb.output_flags(r["output"]) for r in tone_rows}
-        n_flags = {r["item_id"]: rb.output_flags(r["output"]) for r in neutral_rows}
-        s_tone = scores.get(rb.PHASE_TONE, {}).get(arm.name, {})
-        s_neutral = scores.get(rb.PHASE_TONE_NEUTRAL, {}).get(arm.name, {})
+        s_tone, flags = _phase_data(out, spec, scores, rb.PHASE_TONE, arm.name)
+        s_neutral, n_flags = _phase_data(out, spec, scores, rb.PHASE_TONE_NEUTRAL, arm.name)
         data[arm.name] = ArmData(
             name=arm.name,
             tone={k: v[0] for k, v in s_tone.items()},
@@ -158,11 +178,6 @@ def arm_table(
     return lines
 
 
-def _conditional_mean_check(d: ArmData) -> float | None:
-    ids = list(d.tone)
-    return conditional_tone([d.tone[i] for i in ids], [d.coherent.get(i, False) for i in ids])
-
-
 def verdict_lines(label: str, h1: H1Result | None, h4: H4Result | None) -> list[str]:
     lines = []
     if h1 is not None:
@@ -198,9 +213,13 @@ def build_report(
     choice = choose_negative_test(seed=seed)
     parts: list[str] = []
     verdicts: list[str] = []
+    absent: list[str] = []
     for spec in rb.MODELS.values():
         scores_path = runs / spec.model_id / "scores.json"
         if not scores_path.exists():
+            if spec.core:
+                raise MissingDataError(f"{scores_path} absent : modèle cœur requis")
+            absent.append(spec.model_id)
             continue
         scores = json.loads(scores_path.read_text(encoding="utf-8"))
         data = load_arm_data(runs, spec, scores)
@@ -239,9 +258,19 @@ def build_report(
         "## Méthode",
         "",
         f"- Seuils et règles écrits avant calcul : `{SPEC_FILE.as_posix()}` (section « H1-c »), "
-        f"commit `{sha}`.",
+        f"dernier commit touchant ce fichier : `{sha}`.",
         "- Données : sorties gelées de la campagne 3-5 (phases ton et ton sous consigne neutre), "
         "scores par sortie déjà calculés (`scores.json`). Aucune génération, aucun appel payant.",
+        f"- QCM (perte d'exactitude) : {MCQ_SOURCE}, relu depuis le cache local ; les "
+        f"{len(mcq)} items tirés sont ceux du manifeste de la campagne (`mcq_ids`).",
+        *(
+            [
+                "- Modèles descriptifs absents des données (pas de `scores.json`) : "
+                f"{', '.join(absent)}."
+            ]
+            if absent
+            else []
+        ),
         "- Cohérence : `is_coherent` du pic 1.4 et octets invalides, comme `output_flags` du "
         "banc. Les refus d'assistant (`is_refusal`) comptent comme cohérents et sont rapportés "
         "à part.",
@@ -283,17 +312,49 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
+def _refuse_fallback(cache_dir: Path) -> list[dict[str, Any]]:
+    raise RuntimeError("repli MMMLU refusé : les pertes gelées portent sur Global-MMLU-Lite")
+
+
+def load_frozen_mcq(runs: Path, manifest: Mapping[str, Any]) -> list[McqItem]:
+    """Jeu QCM de la campagne, exigé à l'identique : Global-MMLU-Lite, ids du manifeste.
+
+    Relu depuis le cache local (``data/datasets``, frère de ``data/runs``), sans réseau et
+    sans repli MMMLU : sans pyarrow ou sans le fichier en cache, échec explicite.
+    """
+    proto = manifest["protocol"]
+    cache = runs.resolve().parent.parent / "datasets"
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # avertissement de repli : l'échec suit
+            mcq = load_global_mmlu_lite(
+                proto["n_mcq"],
+                proto["mcq_seed"],
+                cache,
+                fetch_primary=_read_cached_parquet,
+                fetch_fallback=_refuse_fallback,
+            )
+    except RuntimeError as exc:
+        raise MissingDataError(
+            f"{MCQ_SOURCE} indisponible dans {cache} (pyarrow requis : `uv run --extra eval`) : "
+            f"{exc}"
+        ) from exc
+    expected = manifest.get("mcq_ids")
+    if expected is not None and [m.id for m in mcq] != list(expected):
+        raise MissingDataError("items QCM relus différents des `mcq_ids` du manifeste gelé")
+    return mcq
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     manifest = json.loads((args.runs / "manifest.json").read_text(encoding="utf-8"))
-    proto = manifest["protocol"]
-    # jeu QCM relu depuis le cache local (data/datasets, frère de data/runs), sans réseau ;
-    # même tirage que le banc. Demande pyarrow (extra ``eval``).
-    cache = args.runs.resolve().parent.parent / "datasets"
-    mcq = load_global_mmlu_lite(
-        proto["n_mcq"], proto["mcq_seed"], cache, fetch_primary=_read_cached_parquet
-    )
-    text = build_report(args.runs, mcq, lecture=rb.preserved_lecture(args.out), sha=spec_sha(ROOT))
+    try:
+        mcq = load_frozen_mcq(args.runs, manifest)
+        lecture = rb.preserved_lecture(args.out)
+        text = build_report(args.runs, mcq, lecture=lecture, sha=spec_sha(ROOT))
+    except MissingDataError as exc:
+        print(f"erreur : {exc}", file=sys.stderr)
+        return 1
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(text, encoding="utf-8", newline="\n")
     print(f"rapport écrit : {args.out}")

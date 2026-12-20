@@ -91,10 +91,71 @@ def test_report_on_synthetic_run(tmp_path, monkeypatch):
     runs = _write_run(tmp_path, monkeypatch)
     text = rc.build_report(runs, [], lecture=None, sha="abc1234", n_boot=50)
     assert "n'amende pas le verdict de `docs/rapport-verdict.md`" in text
-    assert "commit `abc1234`" in text
-    assert "<!-- lecture -->\n(à rédiger" in text
+    assert "dernier commit touchant ce fichier : `abc1234`" in text
+    assert "Global-MMLU-Lite" in text
+    assert text.count("<!-- lecture -->") == 1 and text.count("<!-- /lecture -->") == 1
     # bras négatif : 2 sorties dégénérées sur 10 -> 8 cohérentes
     assert "| 8/10 |" in text
     assert "| H1-c (a) |" in text and "| H1-c (b) |" in text and "| H4-c |" in text
     kept = rc.build_report(runs, [], lecture="<!-- lecture -->\nX\n<!-- /lecture -->", sha="s")
     assert "<!-- lecture -->\nX\n<!-- /lecture -->" in kept
+
+
+def test_lecture_block_survives_regeneration(tmp_path, monkeypatch):
+    runs = _write_run(tmp_path / "runs", monkeypatch)
+    out = tmp_path / "rapport.md"
+    block = "<!-- lecture -->\nLecture rédigée, deux lignes.\nFin.\n<!-- /lecture -->"
+    first = rc.build_report(runs, [], lecture=block, sha="s", n_boot=50)
+    out.write_text(first, encoding="utf-8")
+    kept = rc.rb.preserved_lecture(out)
+    assert kept == block
+    assert rc.build_report(runs, [], lecture=kept, sha="s", n_boot=50) == first
+
+
+def test_missing_core_scores_is_an_error(tmp_path, monkeypatch):
+    runs = _write_run(tmp_path, monkeypatch)
+    (runs / "Tiny" / "scores.json").unlink()
+    with pytest.raises(rc.MissingDataError, match="modèle cœur"):
+        rc.build_report(runs, [], lecture=None, sha="s", n_boot=50)
+
+
+def test_missing_arm_outputs_is_an_error_not_a_zero_score(tmp_path, monkeypatch):
+    runs = _write_run(tmp_path, monkeypatch)
+    (runs / "Tiny" / "tone_neutral" / "neutral.jsonl").unlink()
+    with pytest.raises(rc.MissingDataError, match="tone_neutral/neutral"):
+        rc.build_report(runs, [], lecture=None, sha="s", n_boot=50)
+
+
+def _gmmlu_rows(n: int) -> list[dict]:
+    return [
+        {
+            "sample_id": f"s/test/{i}",
+            "question": f"Question {i} ?",
+            **{f"option_{c}": f"choix {c}" for c in "abcd"},
+            "answer": "A",
+            "subject": "s",
+            "cultural_sensitivity_label": "CA",
+        }
+        for i in range(n)
+    ]
+
+
+def test_frozen_mcq_requires_global_mmlu_without_mmmlu_fallback(tmp_path, monkeypatch):
+    def unavailable(cache_dir):
+        raise ImportError("No module named 'pyarrow'")
+
+    manifest = {"protocol": {"n_mcq": 3, "mcq_seed": 0}}
+    monkeypatch.setattr(rc, "_read_cached_parquet", unavailable)
+    with pytest.raises(rc.MissingDataError, match="Global-MMLU-Lite.*pyarrow"):
+        rc.load_frozen_mcq(tmp_path / "data" / "runs" / "c", manifest)
+
+
+def test_frozen_mcq_must_match_manifest_ids(tmp_path, monkeypatch):
+    monkeypatch.setattr(rc, "_read_cached_parquet", lambda cache_dir: _gmmlu_rows(5))
+    runs = tmp_path / "data" / "runs" / "c"
+    manifest = {"protocol": {"n_mcq": 3, "mcq_seed": 0}}
+    mcq = rc.load_frozen_mcq(runs, manifest)
+    assert all(m.id.startswith("gmmlu-fr:") for m in mcq)
+    assert rc.load_frozen_mcq(runs, {**manifest, "mcq_ids": [m.id for m in mcq]}) == mcq
+    with pytest.raises(rc.MissingDataError, match="mcq_ids"):
+        rc.load_frozen_mcq(runs, {**manifest, "mcq_ids": ["gmmlu-fr:autre"]})

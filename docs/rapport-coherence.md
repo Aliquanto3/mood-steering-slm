@@ -4,8 +4,9 @@
 
 ## Méthode
 
-- Seuils et règles écrits avant calcul : `_bmad-output/specs/spec-mood-steering-slm/hypotheses-et-seuils.md` (section « H1-c »), commit `075f8e8`.
+- Seuils et règles écrits avant calcul : `_bmad-output/specs/spec-mood-steering-slm/hypotheses-et-seuils.md` (section « H1-c »), dernier commit touchant ce fichier : `075f8e8`.
 - Données : sorties gelées de la campagne 3-5 (phases ton et ton sous consigne neutre), scores par sortie déjà calculés (`scores.json`). Aucune génération, aucun appel payant.
+- QCM (perte d'exactitude) : Global-MMLU-Lite fr (CohereLabs/Global-MMLU-Lite), relu depuis le cache local ; les 200 items tirés sont ceux du manifeste de la campagne (`mcq_ids`).
 - Cohérence : `is_coherent` du pic 1.4 et octets invalides, comme `output_flags` du banc. Les refus d'assistant (`is_refusal`) comptent comme cohérents et sont rapportés à part.
 - (a) Ton conditionnel : ton moyen sur les sorties cohérentes du bras. (b) Score combiné : ton x cohérence (dégénérée = 0), moyenne sur toutes les sorties.
 - H1-c : règle H1 du banc appliquée à (a) puis à (b) ; H4-c : règle H4 appliquée à (b). Perte d'exactitude reprise des QCM gelés ; IC95 bootstrap sur les items, mêmes paramètres que le banc (2000 tirages, graine 0) ; test du pôle négatif `ic_non_overlap` comme le banc.
@@ -22,7 +23,17 @@
 ## Lecture
 
 <!-- lecture -->
-(à rédiger après lecture des tableaux)
+La lecture attendue, écrite avant calcul dans la spec, se confirme sur le 4B. Aux doses positives, presque toutes les sorties sont cohérentes (96 à 100 sur 100) : le ton bouge à peine (dose +1 : 0.702 toutes sorties, 0.697 en ton conditionnel, 0.669 en score combiné) et H1-c échoue pour la même raison que H1, une plage de doses trop étroite (rapport 1.00). H1-c (a) et H1-c (b) ne sont donc pas tenues, comme H1.
+
+L'effet porte sur le pôle négatif. À la dose −1, 51 sorties sur 100 seulement sont cohérentes : le score combiné réduit l'écart au neutre de −0.645 (toutes sorties) à −0.388, qui reste significatif. Le ton conditionnel le creuse au contraire à −0.722 : les sorties cohérentes de ce bras expriment une humeur plus sombre que la moyenne de toutes les sorties.
+
+H4-c est tenue : sous consigne neutre, la baisse du ton du prompt dépasse celle du steering de +0.560 [+0.450 ; +0.658] en score combiné, contre +0.573 dans le verdict gelé.
+
+À titre descriptif, le 2B suit le même schéma : H1-c non tenue (aucune dose positive n'atteint le ton du prompt avec au plus 5 points de perte), H4-c tenue (+0.328 [+0.202 ; +0.453]), et un écart au neutre à la dose −1 qui passe de −0.450 à −0.246 en score combiné. Sur le 0.8B, où 18 sorties sur 100 seulement restent cohérentes à la dose −1, l'écart combiné (−0.051) n'est plus significatif, et H4-c n'est pas tenue (+0.073 [−0.054 ; +0.208]), comme H4.
+
+Différence de définition : le ton conditionnel (a) garde les refus d'assistant, que la colonne gelée « hors refus et dégénérées » exclut. Les deux ne diffèrent que sur les bras qui comptent des refus, par exemple à la dose −1 du 4B (−0.679 contre −0.690) ou sur le prompt joyeux du 2B, qui compte 10 refus (0.512 contre 0.551).
+
+Toutes ces mesures portent sur l'expression d'une humeur dans le texte produit, pas sur un ressenti du modèle. Cette analyse secondaire n'amende pas le verdict.
 <!-- /lecture -->
 
 ## Qwen3.5-4B-Q4_K_M (cœur, verdicts)
