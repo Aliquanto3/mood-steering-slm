@@ -2,6 +2,7 @@
 
 import importlib.util
 import math
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -106,15 +107,27 @@ def test_render_report_v2_contents_and_preserved_lecture():
     }
     verdicts = {scale: ra.judge_scale(scale, stats, 0.0)}
     spec = SimpleNamespace(model_id="M", il_start=8, il_end=9, max_scale=0.7)
-    valence = {
-        "calm_agitation_v2.jsonl": {
-            "n": 100, "mean": 0.01, "low": -0.02, "high": 0.04, "passed": True,
-            "worst": [{"line": 3, "d": 0.2, "positive": "x", "negative": "y"}],
-        }
-    }  # fmt: skip
+    passes = [
+        (1, {
+            "calm_agitation_v2.jsonl": {
+                "n": 100, "mean": -0.03, "low": -0.05, "high": -0.01, "passed": False,
+                "worst": [{"line": 9, "d": -0.4, "positive": "x", "negative": "y"}],
+            },
+            "calm_agitation.jsonl": {
+                "n": 107, "mean": 0.04, "low": 0.01, "high": 0.07, "passed": False, "worst": [],
+            },
+        }),
+        (2, {
+            "calm_agitation_v2.jsonl": {
+                "n": 100, "mean": 0.01, "low": -0.02, "high": 0.04, "passed": True,
+                "worst": [{"line": 3, "d": 0.2, "positive": "x", "negative": "y"}],
+            },
+        }),
+    ]  # fmt: skip
     md = v2.render_report_v2(
         spec=spec, scales=[scale], cosines={8: 0.1, 9: -0.1}, stats=stats, verdicts=verdicts,
-        sd={"act_cls": 1.0, "valence": 1.0}, neutral_deg=0.0, valence=valence,
+        sd={"act_cls": 1.0, "valence": 1.0}, neutral_deg=0.0, passes=passes,
+        pairs_name="calm_agitation_v2.jsonl",
         pairs_sha256="ab" * 32, thresholds_sha256="cd" * 32, review_status="non relues",
         lecture="<!-- lecture -->\nmon texte\n<!-- /lecture -->", n_prompts=50, tokens=128,
         runtime={"llama_cpp": "x", "device": "GPU"},
@@ -124,5 +137,53 @@ def test_render_report_v2_contents_and_preserved_lecture():
     assert "non relues" in md
     assert "<!-- lecture -->\nmon texte\n<!-- /lecture -->" in md
     assert "proxies d'activation" in md.lower()
-    assert "| `calm_agitation_v2.jsonl` | 100 | +0.0100 |" in md
-    assert "ligne 3, d = +0.200" in md
+    # une ligne par passe, avec les paires réécrites avant elle
+    assert "| 1 | 100 | -0.0300 | [-0.0500 ; -0.0100] | échouée | — |" in md
+    assert "| 2 | 100 | +0.0100 | [-0.0200 ; +0.0400] | passée | 20, 24, 40, 51, 59, 78," in md
+    assert "`calm_agitation.jsonl` (passe 1) : n = 107" in md
+    assert "ligne 3, d = +0.200" in md and "ligne 9, d" not in md  # pires paires : dernière passe
+    assert "même classifieur" in md and "-c 1024" in md
+
+
+def _passes(tmp_path, **entry):
+    r = {"n": 100, "mean": 0.0, "low": -0.01, "high": 0.01, "passed": True, "worst": [], **entry}
+    return [(1, {"p.jsonl": {**r, "passed": False}}), (2, {"p.jsonl": r})]
+
+
+def test_check_gate_requires_last_pass_passed_on_current_pairs(tmp_path):
+    pairs = tmp_path / "p.jsonl"
+    pairs.write_text('{"positive": "a", "negative": "b"}\n', encoding="utf-8")
+    sha = v2._sha256(pairs)
+    assert v2.check_gate(_passes(tmp_path, pairs_sha256=sha), pairs)["passed"] is True
+    with pytest.raises(RuntimeError, match="échouée"):
+        v2.check_gate(_passes(tmp_path, pairs_sha256=sha, passed=False), pairs)
+    with pytest.raises(ValueError, match="sha256"):
+        v2.check_gate(_passes(tmp_path), pairs)  # JSON sans sha (passes 1 à 3 d'origine)
+    with pytest.raises(ValueError, match="sha256"):
+        v2.check_gate(_passes(tmp_path, pairs_sha256="0" * 64), pairs)
+    with pytest.raises(ValueError, match="pas de mesure"):
+        v2.check_gate([(1, {"autre.jsonl": {}})], pairs)
+    with pytest.raises(FileNotFoundError):
+        v2.check_gate([], pairs)
+
+
+def test_read_passes_sorts_numerically(tmp_path):
+    for n in (10, 2, 1):
+        (tmp_path / f"passe-{n}.json").write_text(f'{{"n": {n}}}', encoding="utf-8")
+    (tmp_path / "passe-x.json").write_text("{}", encoding="utf-8")
+    assert [n for n, _ in v2.read_passes(tmp_path)] == [1, 2, 10]
+
+
+def test_versioned_passes_are_readable_and_last_one_passed():
+    passes = v2.read_passes(v2.ROOT / v2.VALENCE_DIR)
+    assert [n for n, _ in passes] == [1, 2, 3]
+    assert passes[-1][1]["calm_agitation_v2.jsonl"]["passed"] is True
+
+
+def test_check_vector_fresh_against_last_pairs_commit(tmp_path):
+    vec = tmp_path / "v.gguf"
+    vec.write_bytes(b"x")
+    v2.check_vector_fresh(vec, v2.ROOT / v2.PAIRS_V2)  # écrit maintenant : après le commit
+    os.utime(vec, (0, 0))  # 1970 : avant tout commit des paires
+    with pytest.raises(RuntimeError, match="plus ancien"):
+        v2.check_vector_fresh(vec, v2.ROOT / v2.PAIRS_V2)

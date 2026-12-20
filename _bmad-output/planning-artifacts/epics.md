@@ -215,6 +215,19 @@ Plan validé : `_bmad-output/planning-artifacts/plan-veille-2026-12.md`. Aucun r
 
 - **Given** une description du trait calme ↔ agitation, **When** on génère des paires équilibrées en valence et on rejoue le banc H5, **Then** le rapport dit si l'axe se distingue mieux qu'avec les paires d'origine (H5-b).
 
+#### Revue
+
+##### Passe 1 (2026-12-20, SHA revu 461c4f8, CI absente)
+
+CI absente : la CI du dépôt ne tourne que sur PR et sur `main`, et la consigne exclut toute PR. Branche à jour de `origin/main`, pas de rebase. Second avis : Haiku.
+
+- Important, medium, second avis 1 : l'historique de la porte manquait au rapport. **Corrigé** : `run_axis_v2.py` lit `valence-7-6/passe-N.json` (`--valence-dir`). Le rapport publie un tableau des passes (n, moyenne, IC95, verdict, lignes réécrites), le motif du choix de chaque réécriture et la mesure descriptive des paires d'origine. Une limite nouvelle signale que la porte et la valence de H5-b (2) emploient le même classifieur, donc que le contrôle reste en partie circulaire. `-c 1024` du générateur entre dans le protocole.
+- Important, medium, second avis 2 : rien ne vérifiait que le vecteur venait des paires. **Corrigé** : le banc refuse des paires modifiées hors commit et un vecteur plus ancien que le dernier commit des paires. La date d'auteur sert de référence parce qu'elle survit au rebase. Le manifeste enregistre le sha256 des vecteurs (déjà présent), la date de modification du vecteur et le sha256 des paires. Vérifié sur le vecteur régénéré à 18:33 (paires sha256 `9d71a973…`).
+- Important, medium, second avis 3 : la porte ne bloquait pas le banc, et `--valence-json`, absent par défaut, faisait échouer le rapport *après* le banc GPU. **Corrigé** : le banc lit la dernière passe et refuse de partir si elle a échoué ou si son `pairs_sha256` diffère du fichier courant. `check_pairs_valence.py` écrit désormais ce sha. La passe 3 a été rejouée sur CPU : résultat identique au bit près, avec le sha en plus (`passe-3.json`).
+- Nit, low, second avis 4 : le test de la borne 0,05 avait un commentaire faux et ne testait pas la borne exacte. **Corrigé** : il teste maintenant une moyenne exactement à ±0,05 (acceptée) et une moyenne à 0,0501 (refusée).
+- Nit, low, second avis 5 : le manifeste n'avait pas de sha du code. **Corrigé** en partie : `measure_code_sha256` (`scripts/run_axis.py`, le code de mesure) entre au manifeste, et la reprise refuse une mesure dont le code a changé. `run_control.py` (7.3, pas encore fusionné) ne porte pas de sha du code, il n'y avait donc rien à reprendre de son côté.
+- Complexité : 0 constat.
+
 ### Story 7.7: Release v0.4.0
 
 - **Given** les stories 7.1 à 7.6 fusionnées, **When** on publie, **Then** version 0.4.0, tag annoté et release GitHub avec notes.

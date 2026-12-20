@@ -9,7 +9,12 @@ calibrate(Path('models/gguf/Qwen3.5-4B-Q4_K_M.gguf'), 'Qwen3.5-4B-Q4_K_M', 'calm
 pairs_path='src/mood_steering/pairs/calm_agitation_v2.jsonl', method='mean', \\
 root=Path('data/moods'))"
 
-Banc (GPU) puis rapport :
+Faute de RAM, le générateur du lot a reçu ``-c 1024`` en plus (contexte réduit, sans effet sur les
+activations de phrases courtes) : le rapport l'écrit dans son protocole.
+
+Banc (GPU) puis rapport. Le banc refuse de partir si la dernière passe de la porte
+(``valence-7-6/passe-N.json``) n'est pas passée, si elle ne porte pas le sha256 des paires
+courantes, ou si le vecteur est plus ancien que le dernier commit des paires :
 
     uv run --extra llama --extra eval python scripts/run_axis_v2.py --resume --n-gpu-layers -1 \\
         --cuda-dll-dir <dossier des DLL CUDA>
@@ -24,6 +29,7 @@ import hashlib
 import json
 import math
 import os
+import subprocess
 import sys
 import time
 from collections.abc import Mapping, Sequence
@@ -47,6 +53,19 @@ DEFAULT_SCALES = (0.2, 0.3)
 PAIRS_V2 = Path("src") / "mood_steering" / "pairs" / "calm_agitation_v2.jsonl"
 PAIRS_V1 = Path("src") / "mood_steering" / "pairs" / "calm_agitation.jsonl"
 THRESHOLDS = Path("_bmad-output") / "specs" / "spec-mood-steering-slm" / "seuils-lot-7-6.md"
+VALENCE_DIR = THRESHOLDS.parent / "valence-7-6"  # passe-1.json, passe-2.json... (porte)
+# Paires réécrites avant chaque passe (lignes du fichier v2) et motif du choix, pour le rapport.
+REWRITES = {
+    2: (
+        "20, 24, 40, 51, 59, 78, 91, 92",
+        "choisies parmi les dix plus grands |d| de la passe 1, là où « lent » ou « lentement » "
+        "était lu comme triste ; la ligne 86 (d = −0,071) est gardée",
+    ),
+    3: (
+        "6, 33, 54, 66, 67",
+        "relecture : le pôle agité portait de la joie, de l'impatience ou un conflit",
+    ),
+}
 COS_MEDIAN_MAX = 0.20  # H5-b (1) : |cos| médian strictement sous ce seuil
 COS_MEDIAN_V1 = 0.30  # paires d'origine, rapport du lot 5.4 (référence citée)
 
@@ -114,19 +133,87 @@ def _yn(x: bool) -> str:
     return "oui" if x else "non"
 
 
-def _valence_section(valence: Mapping[str, Mapping[str, Any]]) -> list[str]:
-    L = [
-        "| Fichier | n | moyenne de d | IC95 | porte |",
-        "|---|---|---|---|---|",
-    ]
-    for name, r in valence.items():
-        L.append(
-            f"| `{name}` | {r['n']} | {r['mean']:+.4f} | [{r['low']:+.4f} ; {r['high']:+.4f}] "
-            f"| {'passée' if r['passed'] else 'échouée'} |"
+Passes = Sequence[tuple[int, Mapping[str, Mapping[str, Any]]]]
+
+
+def read_passes(folder: Path) -> list[tuple[int, dict[str, Any]]]:
+    """Passes de la porte (``passe-N.json``, sorties de ``check_pairs_valence.py``), par N."""
+    out = []
+    for f in Path(folder).glob("passe-*.json"):
+        num = f.stem.removeprefix("passe-")
+        if num.isdigit():
+            out.append((int(num), json.loads(f.read_text("utf-8"))))
+    return sorted(out, key=lambda x: x[0])
+
+
+def check_gate(passes: Passes, pairs: Path) -> Mapping[str, Any]:
+    """Porte bloquante : la dernière passe mesure ces paires (même sha256) et est passée."""
+    if not passes:
+        raise FileNotFoundError("aucune passe de la porte de valence (passe-N.json)")
+    num, last = passes[-1]
+    r = last.get(Path(pairs).name)
+    if r is None:
+        raise ValueError(f"passe {num} : pas de mesure de {Path(pairs).name}")
+    if not r.get("passed"):
+        raise RuntimeError(f"passe {num} : porte de valence échouée, banc refusé")
+    if r.get("pairs_sha256") != _sha256(pairs):
+        raise ValueError(
+            f"passe {num} : sha256 des paires absent ou différent du fichier courant ; rejouer "
+            f"check_pairs_valence.py sur {Path(pairs).name} (--out passe-{num}.json)"
         )
-    for name, r in valence.items():
-        L += ["", f"Dix paires de plus grand |d|, `{name}` :", ""]
-        L += [f"- ligne {w['line']}, d = {w['d']:+.3f}" for w in r["worst"]]
+    return r
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(
+        ["git", *args], capture_output=True, text=True, check=True, cwd=ROOT
+    ).stdout.strip()
+
+
+def check_vector_fresh(vector: Path, pairs: Path) -> None:
+    """Refuse un vecteur plus ancien que le dernier commit des paires (date d'auteur, stable au
+    rebase) ou des paires modifiées hors commit."""
+    rel = Path(pairs).resolve().relative_to(ROOT).as_posix()
+    if _git("status", "--porcelain", "--", rel):
+        raise RuntimeError(f"{rel} modifié hors commit : commiter les paires avant le vecteur")
+    committed = int(_git("log", "-1", "--format=%at", "--", rel) or 0)
+    if Path(vector).stat().st_mtime < committed:
+        raise RuntimeError(
+            f"vecteur {Path(vector).name} plus ancien que le dernier commit de {rel} : régénérer"
+        )
+
+
+def _valence_section(passes: Passes, pairs_name: str) -> list[str]:
+    L = [
+        f"Passes de la porte sur `{pairs_name}` (une par contrôle ; paires réécrites avant la "
+        "passe) :",
+        "",
+        "| Passe | n | moyenne de d | IC95 | porte | paires réécrites |",
+        "|---|---|---|---|---|---|",
+    ]
+    for num, p in passes:
+        if (r := p.get(pairs_name)) is None:
+            continue
+        lines, _ = REWRITES.get(num, ("—", ""))
+        L.append(
+            f"| {num} | {r['n']} | {r['mean']:+.4f} | [{r['low']:+.4f} ; {r['high']:+.4f}] "
+            f"| {'passée' if r['passed'] else 'échouée'} | {lines} |"
+        )
+    L += [""]
+    L += [
+        f"- Avant la passe {num} : lignes {lines}, {why}." for num, (lines, why) in REWRITES.items()
+    ]
+    descr = [(num, n, r) for num, p in passes for n, r in p.items() if n != pairs_name]
+    if descr:
+        L += ["", "Mesure descriptive (verdict sans effet) :", ""]
+        L += [
+            f"- `{n}` (passe {num}) : n = {r['n']}, moyenne de d {r['mean']:+.4f} "
+            f"[{r['low']:+.4f} ; {r['high']:+.4f}]."
+            for num, n, r in descr
+        ]
+    if passes and (last := passes[-1][1].get(pairs_name)) is not None:
+        L += ["", f"Dix paires de plus grand |d| à la dernière passe, `{pairs_name}` :", ""]
+        L += [f"- ligne {w['line']}, d = {w['d']:+.3f}" for w in last["worst"]]
     return L
 
 
@@ -139,7 +226,8 @@ def render_report_v2(
     verdicts: Mapping[float, ra.ScaleVerdict],
     sd: Mapping[str, float],
     neutral_deg: float,
-    valence: Mapping[str, Mapping[str, Any]],
+    passes: Passes,
+    pairs_name: str,
     pairs_sha256: str,
     thresholds_sha256: str,
     review_status: str,
@@ -177,16 +265,20 @@ def render_report_v2(
         "",
         "d = valence(calme) − valence(agité) par paire, valence = P(joie) − P(tristesse) du "
         "classifieur du banc. Porte : |moyenne de d| ≤ 0,05 et IC95 bootstrap apparié (2000 "
-        "tirages, graine 0) qui contient 0. Les paires d'origine sont mesurées à titre "
-        "descriptif.",
+        "tirages, graine 0) qui contient 0. Chaque échec a fait réécrire des paires parmi "
+        "celles de plus grand |d|, puis rejouer le contrôle avant toute génération du vecteur ; "
+        "le banc refuse de partir si la dernière passe n'est pas passée sur les paires courantes "
+        "(sha256). Les paires d'origine sont mesurées à titre descriptif.",
         "",
-        *_valence_section(valence),
+        *_valence_section(passes, pairs_name),
         "",
         "## Méthode du banc",
         "",
         f"- Modèle `{spec.model_id}`, couches {spec.il_start} à {spec.il_end}, `max_scale` "
         f"{spec.max_scale:g}. Vecteur `{AXIS_V2}` : `llama-cvector-generator --method mean` sur "
-        "les paires v2 ; vecteur joie inchangé. Banc `scripts/run_axis.py` inchangé dans sa "
+        "les paires v2, avec `-c 1024` (contexte réduit faute de RAM, sans effet sur les "
+        "activations de phrases courtes) ; vecteur joie inchangé. Banc `scripts/run_axis.py` "
+        "inchangé dans sa "
         f"mesure ({n_prompts} prompts neutres, {tokens} tokens, génération gloutonne), échelles "
         + ", ".join(f"{s:g}" for s in scales)
         + f" ; llama-cpp-python {runtime.get('llama_cpp', '?')}, {runtime.get('device', '?')}.",
@@ -263,6 +355,10 @@ def render_report_v2(
         "vient du même classifieur que la valence, `exclam` et le lexique sont grossiers. "
         "H5-b juge la fuite de valence, pas l'existence d'un état.",
         "- Un seul modèle, un seul jeu de 50 prompts, génération gloutonne, un tirage par prompt.",
+        "- **Contrôle en partie circulaire** : la porte et la valence de H5-b (2) emploient le "
+        "même classifieur. La porte équilibre la valence *des paires*, pas celle *des sorties*, "
+        "mais des paires réécrites jusqu'à satisfaire ce classifieur peuvent avoir appris ses "
+        "biais (mots qu'il lit comme tristes ou joyeux) plutôt qu'une valence neutre.",
         "- Paires rédigées par le même agent que celui qui orchestre le lot, sans relecture "
         "indépendante tant que le statut ci-dessus ne le dit pas.",
         "",
@@ -282,7 +378,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--pairs", type=Path, default=ROOT / PAIRS_V2)
     p.add_argument("--thresholds", type=Path, default=ROOT / THRESHOLDS)
     p.add_argument(
-        "--valence-json", type=Path, default=None, help="sortie de check_pairs_valence.py"
+        "--valence-dir", type=Path, default=ROOT / VALENCE_DIR, help="passes de la porte"
     )
     p.add_argument("--review-status", default="non relues")
     p.add_argument("--scales", default=",".join(f"{s:g}" for s in DEFAULT_SCALES))
@@ -305,9 +401,9 @@ def write_report(args: argparse.Namespace, spec: Any, scales: Sequence[float]) -
         int(k): float(v)
         for k, v in json.loads((args.out / "cosine.json").read_text("utf-8")).items()
     }
-    if args.valence_json is None or not args.valence_json.exists():
-        raise FileNotFoundError("--valence-json (sortie de check_pairs_valence.py) requis")
-    valence = json.loads(args.valence_json.read_text("utf-8"))
+    passes = read_passes(args.valence_dir)
+    if not passes:
+        raise FileNotFoundError(f"aucune passe de la porte dans {args.valence_dir}")
 
     def classify(texts: list[str]) -> Any:
         from mood_steering.eval.tone import EMOTION_MODEL, EMOTION_REVISION, load_hf_classifier
@@ -319,7 +415,8 @@ def write_report(args: argparse.Namespace, spec: Any, scales: Sequence[float]) -
     neutral_deg = float(np.mean([v["degenerate"] for v in scores["neutral"].values()]))
     md = render_report_v2(
         spec=spec, scales=scales, cosines=cosines, stats=stats, verdicts=verdicts, sd=sd,
-        neutral_deg=neutral_deg, valence=valence, pairs_sha256=_sha256(args.pairs),
+        neutral_deg=neutral_deg, passes=passes, pairs_name=args.pairs.name,
+        pairs_sha256=_sha256(args.pairs),
         thresholds_sha256=_sha256(args.thresholds), review_status=args.review_status,
         lecture=rb.preserved_lecture(args.report), n_prompts=args.n_prompts, tokens=args.tokens,
         runtime=runtime,
@@ -345,6 +442,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     for vp in vec_paths.values():
         if not vp.exists():
             raise FileNotFoundError(f"vecteur absent : {vp}")
+    gate_r = check_gate(read_passes(args.valence_dir), args.pairs)
+    check_vector_fresh(vec_paths[ra.AXIS_CALM], args.pairs)
+    calm_mtime = vec_paths[ra.AXIS_CALM].stat().st_mtime
     manifest = {
         **ra.build_manifest(
             spec, scales, args.n_prompts, args.tokens,
@@ -352,6 +452,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         ),
         "pairs_sha256": _sha256(args.pairs),
         "thresholds_sha256": _sha256(args.thresholds),
+        "vector_mtime": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(calm_mtime)),
+        "valence_gate": {k: gate_r[k] for k in ("n", "mean", "low", "high", "pairs_sha256")},
+        "measure_code_sha256": _sha256(ROOT / "scripts" / "run_axis.py"),
     }  # fmt: skip
     rb.check_manifest(args.out, manifest, args.resume)
 

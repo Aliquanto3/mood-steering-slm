@@ -7,6 +7,7 @@
   "mean_ok": true,
   "ci_contains_zero": true,
   "passed": true,
+  "pairs_sha256": "9d71a973b0c28f057f5d95d073c633ebcd1b1749127b6e09baaa7e342ef323ab",
   "worst": [
    {
     "line": 24,

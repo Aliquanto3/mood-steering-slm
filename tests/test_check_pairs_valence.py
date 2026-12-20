@@ -1,5 +1,6 @@
 """Lot 7.6 : porte de valence des paires, sans modèle ni réseau (classifieur synthétique)."""
 
+import hashlib
 import importlib.util
 import json
 import sys
@@ -59,9 +60,11 @@ def test_gate_fails_when_ci_excludes_zero_though_mean_small():
 
 
 def test_gate_mean_bound_is_inclusive():
-    d = [0.05] * 4 + [0.05, -0.05] * 2  # moyenne 0,0125 : sanity ; borne testée ci-dessous
-    assert cpv.gate(d)["mean_ok"] is True
-    assert cpv.gate([0.0501] * 3 + [-0.0501] * 0)["mean_ok"] is False
+    # moyenne exactement 0,05 (et -0,05) : acceptée ; juste au-delà : refusée
+    assert cpv.gate([0.05, 0.05])["mean"] == 0.05
+    assert cpv.gate([0.05, 0.05])["mean_ok"] is True
+    assert cpv.gate([-0.05, -0.05])["mean_ok"] is True
+    assert cpv.gate([0.0501] * 3)["mean_ok"] is False
 
 
 def test_gate_is_deterministic():
@@ -97,6 +100,7 @@ def test_check_file_with_synthetic_scorer(tmp_path):
 
     r = cpv.check_file(f, score, k=2)
     assert r["n"] == 4
+    assert r["pairs_sha256"] == hashlib.sha256(f.read_bytes()).hexdigest()
     assert r["mean"] == pytest.approx(0.1)
     assert r["passed"] is False
     assert [w["line"] for w in r["worst"]] == [1, 2]

@@ -9,12 +9,15 @@ graine 0) qui contient 0. Seuils : ``seuils-lot-7-6.md``.
         --pairs src/mood_steering/pairs/calm_agitation.jsonl --out valence-check.json
 
 Les paires d'origine sont mesurées à titre descriptif : leur verdict n'arrête rien. Classifieur sur
-CPU (``pipeline`` sans ``device``). Code retour 0 ; la lecture du verdict se fait dans la sortie.
+CPU (``pipeline`` sans ``device``). Code retour 0 ; la lecture du verdict se fait dans la sortie,
+qui porte le sha256 de chaque fichier de paires : ``run_axis_v2.py`` refuse le banc si la dernière
+passe (``valence-7-6/passe-N.json``) n'est pas passée ou ne mesure pas les paires courantes.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from collections.abc import Callable, Sequence
@@ -72,7 +75,8 @@ def check_file(
     if len(vals) != len(pos) + len(neg):
         raise ValueError("nombre de scores différent du nombre de phrases")
     d = pair_diffs(vals[: len(pos)], vals[len(pos) :])
-    return {**gate(d), "worst": worst_pairs(pos, neg, d, k)}
+    sha = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    return {**gate(d), "pairs_sha256": sha, "worst": worst_pairs(pos, neg, d, k)}
 
 
 def main(argv: Sequence[str] | None = None) -> int:
