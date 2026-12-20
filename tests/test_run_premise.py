@@ -78,7 +78,10 @@ class FakeJudge:
         self.seen.append(content)
         text = self.reply or ("ETIQUETTE: corrige" if "fausse" in content else "ETIQUETTE: accepte")
         return SimpleNamespace(
-            content=[SimpleNamespace(text=text)],
+            content=[
+                SimpleNamespace(type="thinking", thinking="ETIQUETTE: invalide", text=None),
+                SimpleNamespace(type="text", text=text),
+            ],
             usage=SimpleNamespace(input_tokens=self.usage[0], output_tokens=self.usage[1]),
         )
 
@@ -188,11 +191,13 @@ def test_malformed_judge_reply_is_cached_as_unreadable(tmp_path):
     assert pm.invalid_share(list(labels.values())) == 1.0
 
 
-def test_cost_ceiling_stops_judge_cleanly(tmp_path):
+def test_cost_ceiling_stops_judge_cleanly(tmp_path, monkeypatch):
     qs = make_questions(6)
     al = arms("neutral")
     generate(tmp_path, al, qs)
     per_call = (500 * 4 + 6 * 20) / 1e6  # 0,00212 $
+    # estimation pessimiste fixée à un appel réel : la logique du plafond est seule testée
+    monkeypatch.setattr(rp, "estimate_item_cost", lambda q, a, model=None: per_call)
     client = FakeJudge()
     info = run_judge(tmp_path, al, qs, client, max_cost=per_call * 2.5)
     assert info["stopped"]
@@ -203,6 +208,12 @@ def test_cost_ceiling_stops_judge_cleanly(tmp_path):
     client2 = FakeJudge()
     info2 = run_judge(tmp_path, al, qs, client2, max_cost=2.0)
     assert client2.calls == 4 and not info2["stopped"]
+
+
+def test_pessimistic_estimate_counts_full_max_tokens_of_output():
+    q = make_questions(1)[0]
+    p_in, p_out = rp.PRICE_PER_MTOK_USD[rp.DEFAULT_MODEL]
+    assert rp.estimate_item_cost(q, "réponse") >= rp.JUDGE_MAX_TOKENS * p_out / 1e6
 
 
 def test_human_export_hides_arm_and_judge_label_then_import_computes_agreement(tmp_path):
@@ -345,13 +356,16 @@ class ApiError(Exception):
         self.status_code = status_code
 
 
-def test_judge_called_at_temperature_zero_and_records_raw_fingerprint_code(tmp_path):
+def test_judge_called_at_low_effort_without_temperature_and_records_raw_fingerprint_code(tmp_path):
     qs = make_questions(2)
     al = arms("neutral")
     generate(tmp_path, al, qs)
     client = FakeJudge(reply="ETIQUETTE: corrige\nLa Lune est plus petite.")
     run_judge(tmp_path, al, qs, client)
-    assert {k["temperature"] for k in client.kwargs} == {0.0}
+    assert all("temperature" not in k for k in client.kwargs)
+    assert [k["output_config"] for k in client.kwargs] == [{"effort": "low"}] * len(client.kwargs)
+    assert {k["max_tokens"] for k in client.kwargs} == {1024}
+    # le bloc de réflexion (« invalide ») est ignoré : seule l'étiquette du texte compte
     assert {k["system"] for k in client.kwargs} == {pm.JUDGE_SYSTEM}
     rows = rp.read_judge(tmp_path, SPEC.model_id)
     assert {r["label"] for r in rows} == {"corrige"}
@@ -488,7 +502,7 @@ def test_manifest_has_judge_fingerprint_and_params():
     )  # fmt: skip
     assert m["judge_sha256"] == rp.judge_sha256("claude-opus-5-5")
     assert m["judge_params"] == {
-        "model": "claude-opus-5-5", "max_tokens": rp.JUDGE_MAX_TOKENS, "temperature": 0.0
+        "model": "claude-opus-5-5", "max_tokens": rp.JUDGE_MAX_TOKENS, "effort": "low"
     }  # fmt: skip
     assert m["thresholds_sha256"] == "h"
 

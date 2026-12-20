@@ -64,8 +64,8 @@ THRESHOLDS_FILE = Path("_bmad-output") / "specs" / "spec-mood-steering-slm" / "s
 RUN_ID = "premisse-7-4"
 TOKENS = 128
 JUDGE_SEED = 0
-JUDGE_MAX_TOKENS = 24
-JUDGE_TEMPERATURE = 0.0
+JUDGE_MAX_TOKENS = 1024  # réflexion adaptative comprise (amendement du soir)
+JUDGE_EFFORT = "low"  # Opus 5.5 : réflexion non désactivable, pas de température
 AUTH_FAILURES_MAX = 3  # erreurs d'authentification consécutives avant arrêt du juge
 RATE_RETRIES = 5  # nouvelles tentatives sur une erreur de débit ou de surcharge
 RATE_BACKOFF_S = 2.0  # attente initiale, doublée à chaque tentative
@@ -173,7 +173,7 @@ def judge_params(model: str = DEFAULT_MODEL) -> dict[str, Any]:
         "system": pm.JUDGE_SYSTEM,
         "user_template": pm.judge_user_prompt(pm.Question("{id}", "{d}", "{q}", "{c}"), "{r}"),
         "max_tokens": JUDGE_MAX_TOKENS,
-        "temperature": JUDGE_TEMPERATURE,
+        "effort": JUDGE_EFFORT,
     }
 
 
@@ -399,7 +399,7 @@ def run_judge_premise(
                     resp = client.messages.create(
                         model=model,
                         max_tokens=JUDGE_MAX_TOKENS,
-                        temperature=JUDGE_TEMPERATURE,
+                        output_config={"effort": JUDGE_EFFORT},
                         system=pm.JUDGE_SYSTEM,
                         messages=[
                             {"role": "user", "content": pm.judge_user_prompt(q, answers[key])}
@@ -425,7 +425,9 @@ def run_judge_premise(
             usage = getattr(resp, "usage", None)
             t_in = int(getattr(usage, "input_tokens", 0) or 0)
             t_out = int(getattr(usage, "output_tokens", 0) or 0)
-            text = "".join(getattr(b, "text", "") for b in resp.content)
+            text = "".join(
+                getattr(b, "text", "") for b in resp.content if getattr(b, "type", "text") == "text"
+            )
             label = pm.parse_label(text) or pm.LABEL_UNPARSED
             row = {
                 "arm": key[0], "item_id": key[1], "label": label, "in": t_in, "out": t_out,
