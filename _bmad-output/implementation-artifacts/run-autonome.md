@@ -114,3 +114,5 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 20:11 · 7.6 · review · PR #42 ouverte, CI en cours · a217302
 - 2026-12-20 20:13 · 7.6 · CI · verte (6 jobs) · a217302
 - 2026-12-20 20:13 · 7.6 · fusion · PR #42 MERGED ca862ff
+- 2026-12-20 20:21 · 7.4 · dev · juge fini (20:02 → 20:20), 700/700, 2,57 $ ; alertes H9 à +0,71, +1 et -1 · 47626cf
+- 2026-12-20 20:21 · 7.4 · attente humaine · 30 réponses à étiqueter par Anaël (data/runs/premisse-7-4/humain/echantillon.csv) · 5ae75be
