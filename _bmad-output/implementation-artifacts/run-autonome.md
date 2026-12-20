@@ -104,3 +104,8 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 19:23 · 7.3 · fusion · PR #39 MERGED 44d45ef
 - 2026-12-20 19:23 · 7.4 · dev · génération + juge lancés sur GPU (19:20) · 1e3d3dc
 - 2026-12-20 19:24 · 7.6 · décision · banc GPU approuvé par Anaël (~25 min, 0 $), démarrage automatique à la fin de la génération 7.4 · 75dabcb
+- 2026-12-20 19:55 · 7.4 · dev · génération finie (19:18 → 19:50, 700 réponses) ; juge en échec sur TypeError (SDK 2.5 refuse temperature), 0 $ · 1e3d3dc
+- 2026-12-20 19:55 · 7.4 · décision · amendement avant appel facturé : sans température, effort low, max_tokens 1024 · 603422f
+- 2026-12-20 19:55 · 7.4 · review · correctif du juge et tests (60 passent) · 47626cf
+- 2026-12-20 19:55 · 7.4 · attente humaine · essai du juge plafonné 0,10 $ : 21 jugées, 0,0038 $/requête, total estimé 2,66 $ > plafond 2 $ ; nouveau plafond à décider par Anaël · 47626cf
+- 2026-12-20 19:55 · 7.6 · dev · banc GPU lancé (19:51), fin prévue vers 20:12 · 75dabcb
