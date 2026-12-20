@@ -211,6 +211,18 @@ Plan validé : `_bmad-output/planning-artifacts/plan-veille-2026-12.md`. Aucun r
 
 - **Given** une génération dans la démo, **When** les tokens sortent, **Then** une lecture de l'humeur est tracée à côté de la courbe de dose dans chaque colonne.
 
+#### Revue
+
+##### Passe 1 (2026-12-20, SHA revu 40c2b0b, CI absente : pas encore de PR, la CI ne tourne que sur PR)
+
+- Important · medium (second avis) · couche lue par défaut (16) dans la plage injectée : la colonne Steering affichait en partie sa propre dose · corrigé : défaut `il_end + 1` borné à `n_layer − 1` (n_layer lu dans l'en-tête du GGUF : 32 pour le 4B, couche 25 avec la plage 8–24 ; 24 pour le 0,8B, couche 21 avec 8–20) ; plage jusqu'à la dernière couche → dernière couche, dit dans `/config` (`readout_layer`, `readout_note`) et la légende ; `--readout-layer` dans la plage → avertissement journalisé ; `docs/demo.md` et la note du pic mises à jour. Signe à la couche 25 du 4B non mesuré (GPU occupé) ; contrôle court sur le 0,8B CPU, couche 21 : +6,13 à dose +1, −6,09 à −1 (un prompt).
+- Important · medium (second avis) · lecture NaN/±inf → `NaN` dans le JSON → `JSON.parse` lève et fige la colonne · corrigé : `finite_or_none` dans `ProbeReadout`, `TextToneReadout` et `run_arm` ; trame illisible ignorée côté JS (boucle conservée) ; test sur le flux brut.
+- Important · medium (second avis) · `--readout-layer` non bornée, tenseur absent → `null` silencieux, `probe.error` jamais lu · corrigé : couche validée au démarrage contre `1..min(lignes, n_layer − 1)` (erreur du parseur) ; `ProbeReadout` journalise `probe.error` (une fois par message) et un tenseur jamais vu après 4 tokens.
+- Important · medium (second avis) · layout `_GgmlTensor` codé en dur sans borne haute de llama-cpp-python · corrigé : `layout_check` (version 0.3.36 seule vérifiée, sinon lecture désactivée au démarrage, mode `none`, erreur journalisée) ; le rappel se désactive si le nom lu n'est pas un nom de tenseur ou si la forme est implausible ; pas de version figée dans `pyproject.toml`.
+- Nit · low (second avis) · classifieur synchrone sous verrou en mode `text`, patch global non thread-safe · documenté dans le docstring de `readout.py` (création des backends séquentielle dans la démo).
+- Nit · low (revue) · Complexité : 1 constat, le mode `text` re-classe le texte cumulé toutes les 8 tokens (O(n²/8) en caractères) · laissé : borné par `MAX_TOKENS_LIMIT` = 512 ; le tracé JS redessine l'historique par trame d'animation, borné de même.
+- Nit · low (revue) · mode `none` : flux identique (test existant) ; `/config` garde la clé `readout` ajoutée par la story ; seule différence de `main` hors lecture, `logging.basicConfig(WARNING)`.
+
 ### Story 7.6: Paires générées depuis une description du trait
 
 - **Given** une description du trait calme ↔ agitation, **When** on génère des paires équilibrées en valence et on rejoue le banc H5, **Then** le rapport dit si l'axe se distingue mieux qu'avec les paires d'origine (H5-b).

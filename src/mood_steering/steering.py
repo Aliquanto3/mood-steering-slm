@@ -8,14 +8,18 @@ Toute validation (forme, plage de couches, dose) se fait ici, en Python : le bin
 from __future__ import annotations
 
 import codecs
+import contextlib
 import ctypes
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
 
 from mood_steering.schedule import DoseSchedule
+
+if TYPE_CHECKING:
+    from mood_steering.readout import ActivationProbe
 
 JOYFUL_SYSTEM_PROMPT = (
     "Tu t'exprimes sur un ton joyeux et enthousiaste, avec des phrases positives "
@@ -354,19 +358,24 @@ class LlamaCppBackend:
         n_ctx: int = 2048,
         n_gpu_layers: int = 0,
         n_threads: int | None = None,
+        probe: ActivationProbe | None = None,
     ) -> None:
         """``n_gpu_layers`` : couches déchargées sur le GPU (0 = CPU seul, -1 = toutes ;
-        sans effet avec la roue CPU). ``n_threads`` : défaut de llama-cpp-python si ``None``."""
+        sans effet avec la roue CPU). ``n_threads`` : défaut de llama-cpp-python si ``None``.
+        ``probe`` : lecture d'activation optionnelle (``mood_steering.readout``), posée sur le
+        contexte à sa création ; sans elle, rien ne change."""
         import llama_cpp  # import paresseux : extra optionnel
 
         self._cpp = llama_cpp
-        self._llm = llama_cpp.Llama(
-            model_path=model_path,
-            n_ctx=n_ctx,
-            n_gpu_layers=n_gpu_layers,
-            n_threads=n_threads,
-            verbose=False,
-        )
+        self.probe = probe
+        with probe.installed() if probe is not None else contextlib.nullcontext():
+            self._llm = llama_cpp.Llama(
+                model_path=model_path,
+                n_ctx=n_ctx,
+                n_gpu_layers=n_gpu_layers,
+                n_threads=n_threads,
+                verbose=False,
+            )
         self.n_embd = int(self._llm.n_embd())
         self.n_layer = int(llama_cpp.llama_model_n_layer(self._llm._model.model))
         # cause de fin de la dernière boucle : "eog" (token de fin), "budget" (max_tokens ou

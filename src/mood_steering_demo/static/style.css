@@ -37,3 +37,13 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 
 .field[hidden] { display:none; }
 select, input[type=number] { font:inherit; padding:.25rem; max-width:100%; }
+
+/* Lecture de l'humeur par token (story 7.5) : une courbe par colonne, masquée en mode none. */
+.reading { margin:.5rem 0 0; }
+.reading[hidden] { display:none; }
+.reading svg { width:100%; height:auto; border:1px solid var(--border); border-radius:4px; }
+.reading svg text { fill:var(--muted); font-size:10px; }
+.reading svg .axis { stroke:var(--muted); stroke-width:1; }
+.reading svg .zero { stroke:var(--muted); stroke-width:1; stroke-dasharray:4 3; }
+.reading svg .line { stroke:var(--accent); stroke-width:2; fill:none; }
+.reading figcaption { margin-top:.25rem; font-size:.85rem; }

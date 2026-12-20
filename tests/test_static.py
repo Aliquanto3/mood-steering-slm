@@ -78,3 +78,18 @@ def test_trames_sse_au_format_du_parseur_js():
     steering = [e for e in events if e.get("arm") == "steering"]
     assert steering[0]["type"] == "start" and steering[0]["dose"] == 0.5
     assert any(e["type"] == "token" for e in steering)
+
+
+def test_lecture_de_l_humeur_courbe_par_colonne_et_legendes():
+    c = client()
+    html = c.get("/").text
+    js = c.get("/app.js").text
+    for arm in ("neutral", "prompt_joyful", "steering"):
+        assert f'id="reading-curve-{arm}"' in html and f'id="reading-legend-{arm}"' in html
+    # masquée par défaut : rien ne change à l'écran en mode none
+    figures = re.findall(r'<figure class="reading" id="reading-(\w+)" hidden>', html)
+    assert figures == ["neutral", "prompt_joyful", "steering"]
+    assert "drawReadingCurve" in js and '"reading" in ev' in js
+    # légendes : projection ou ton du texte, jamais un ressenti
+    assert "projection de l'activation" in js and "ton du texte produit" in js
+    assert "expression d'humeur" in js
