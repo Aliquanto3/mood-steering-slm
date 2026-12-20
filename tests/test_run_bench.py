@@ -350,6 +350,45 @@ def test_reports_end_to_end(tmp_path, monkeypatch):
     assert report.read_text(encoding="utf-8").count("<!-- lecture -->\nLu.\n<!-- /lecture -->") == 1
 
 
+def test_litterature_block_kept_after_lecture_and_output_otherwise_identical(tmp_path):
+    specs = [rb.MODELS["4b"]]
+    run(tmp_path, specs)
+    report = tmp_path / "rapport-verdict.md"
+    cache = tmp_path / "rapport-secondaires.md"
+
+    def regenerate():
+        rb.build_reports(
+            tmp_path, specs, SMALL, mcq_items(), FakeScorer(), judge_client_factory=None,
+            judge_sample=20, judge_max_cost=1.0, report=report, secondary_report=cache,
+            runtime={"llama_cpp": "0.0", "device": "CPU"}, log=lambda s: None,
+        )  # fmt: skip
+        return report.read_text(encoding="utf-8")
+
+    manifest = rb.build_manifest(specs, SMALL, mcq_items(), {s.key: {} for s in specs})
+    rb.check_manifest(tmp_path, manifest, resume=False)
+    base = regenerate()  # pas d'ancien bloc
+    lecture = "<!-- lecture -->\nLu.\n<!-- /lecture -->"
+    litt = "<!-- litterature -->\n## Ce que dit la littérature\n\nTexte.\n<!-- /litterature -->"
+    marker = "## Mesures par bras"
+
+    # sans bloc litterature : sortie identique à la génération sans aucun bloc, lecture en plus
+    report.write_text(base.replace(marker, lecture + "\n\n" + marker), encoding="utf-8")
+    only_lecture = regenerate()
+    assert only_lecture == base.replace(marker, lecture + "\n\n" + marker)
+
+    # avec les deux blocs : présents, dans l'ordre, à l'identique
+    both_old = base.replace(marker, lecture + "\n\n" + litt + "\n\n" + marker)
+    report.write_text(both_old, encoding="utf-8")
+    both = regenerate()
+    assert both == both_old
+    assert both.index(lecture) < both.index(litt) < both.index(marker)
+    assert both.replace(litt + "\n\n", "") == only_lecture
+
+    # l'ancien rapport sans aucun bloc : rien ne change
+    report.write_text(base, encoding="utf-8")
+    assert regenerate() == base
+
+
 def test_judge_failures_are_recorded_with_reason(tmp_path):
     four = rb.MODELS["4b"]
     run(tmp_path, [four])
