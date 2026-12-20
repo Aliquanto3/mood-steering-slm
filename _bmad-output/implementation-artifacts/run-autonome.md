@@ -53,3 +53,9 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 17:19 · 7.3 · décision · seuils H8 commités (seuils-lot-7-3.md) · d0cc9f1
 - 2026-12-20 17:19 · 7.4 · décision · seuils H9 et 100 questions commités, relecture d'Anaël attendue · 2adae3a
 - 2026-12-20 17:19 · 7.1 · second-avis · lancé · 32e7c53
+- 2026-12-20 17:23 · 7.2 · dev · fini, H1-c (a) et (b) non tenues, H4-c oui, verdict inchangé · b3b7ce5
+- 2026-12-20 17:23 · 7.1 · second-avis · 0 high, 2 medium (tests), 3 low · 32e7c53
+- 2026-12-20 17:23 · 7.1 · review · passe 1 (Opus) : formulation bornée à la veille, test ajouté ; aucun Important ouvert · cce0429
+- 2026-12-20 17:23 · 7.1 · PR · #37 ouverte · cce0429
+- 2026-12-20 17:23 · 7.3 · dev · lancé · d0cc9f1
+- 2026-12-20 17:23 · 7.2 · second-avis · lancé · b3b7ce5
