@@ -22,3 +22,11 @@
 - À chaque dose négative, rapport r = (taux moyen de sorties dégénérées des 3 graines aléatoires) / (taux du bras joie).
 - r ≥ 0,8 : la dégénérescence est attribuée surtout à la norme de la perturbation ; r ≤ 0,2 : surtout à la direction ; sinon : mixte.
 - Un vecteur aléatoire et son opposé ont la même loi : on s'attend à des taux voisins aux doses + et − des bras aléatoires ; un écart marqué entre + et − serait propre à la direction joie.
+
+## Amendement avant lancement (2026-12-20)
+
+Écrit et commité avant toute génération du lot (aucune sortie du témoin n'existe à cette date). Il complète la lecture de r sans toucher à H8 ni à ses seuils.
+
+- r est **non lisible** quand le bras joie a moins de 5 sorties dégénérées (sur 100), ou quand les 3 bras aléatoires de la dose en ont moins de 5 au total. Le rapport affiche alors r sans lecture « norme », « direction » ou « mixte » : un rapport entre deux taux de quelques unités ne s'interprète pas (joie à 0 et aléatoire à 1 sur 300 donneraient r infini).
+- La règle est descriptive, comme la lecture de r ; elle s'applique avant les seuils 0,8 et 0,2.
+- Traçabilité : le manifeste du lot enregistre, en plus, l'empreinte sha256 de chaque direction aléatoire (couches 8 à 24 concaténées, float32) et la version de numpy ; une reprise sous un autre code (sha git ou fichiers de code modifiés) est refusée, sauf option explicite `--allow-code-change`, alors signalée dans le rapport.
