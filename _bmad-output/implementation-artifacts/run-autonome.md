@@ -61,3 +61,9 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 17:23 · 7.2 · second-avis · lancé · b3b7ce5
 - 2026-12-20 17:24 · 7.1 · CI · verte (6 jobs) · cce0429
 - 2026-12-20 17:24 · 7.1 · fusion · PR #37 MERGED · f054eb0
+- 2026-12-20 17:30 · 7.2 · second-avis · 0 high, 2 medium (lecture vide, repli QCM silencieux) · b3b7ce5
+- 2026-12-20 17:30 · 7.2 · review · passe 1 (Opus) : 3 Important corrigés, chiffres inchangés · d57412e
+- 2026-12-20 17:30 · 7.3 · dev · fini, essai 3 prompts identique au gelé, banc estimé 1 h 15 à 1 h 30 · f60a293
+- 2026-12-20 17:30 · 7.3 · second-avis · 0 high, 1 medium (sha du code non vérifié à la reprise) · f60a293
+- 2026-12-20 17:30 · 7.3 · review · lancée · f60a293
+- 2026-12-20 17:30 · 7.2 · PR · ouverte · d57412e
