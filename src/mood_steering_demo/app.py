@@ -22,6 +22,15 @@ est alors le pic). En ``pulse``, l'événement ``start`` du bras steering porte
 steering porte ``"dose"`` : la dose réellement appliquée à ce token. En ``constant`` aucun
 champ n'est ajouté. Les bras neutre et prompt ignorent le profil.
 
+Lecture de l'humeur (story 7.5, option serveur ``--readout {none,activation,text}``, ``/config``
+indique ``readout``). Hors du mode ``none``, chaque événement ``token`` porte en plus
+``"reading"`` : la lecture à ce token, un nombre, ou ``null`` tant qu'aucune valeur n'est
+connue. ``activation`` : projection ⟨h, v̂⟩ du flux résiduel du dernier token sur la direction
+joie de la couche lue (échelle libre, signe : positif = côté joie). ``text`` : ton du texte
+déjà produit, P(joie) − P(tristesse) dans [-1, 1], recalculé toutes les 8 tokens (valeur
+conservée entre deux calculs, ``null`` avant le token 8). En mode ``none`` aucun champ n'est
+ajouté : flux identique à l'historique. Un client qui ignore ``reading`` continue de marcher.
+
 Bras ``A`` : ``neutral`` (dose 0, sans consigne), ``prompt_joyful`` (dose 0, prompt joyeux),
 ``steering`` (dose demandée, dans [-1, 1]). Dans un bras, l'ordre est start, tokens, end ;
 entre bras, les événements s'entrelacent. Dose hors bornes, prompt vide ou de plus de
@@ -50,6 +59,7 @@ from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.types import Receive, Scope, Send
 
+from mood_steering.readout import DEFAULT_LAYER, Readout
 from mood_steering.schedule import pulse
 from mood_steering.steering import (
     DEFAULT_MAX_SCALE,
@@ -72,6 +82,8 @@ STATIC_DIR = Path(__file__).parent / "static"
 MAX_TOKENS_LIMIT = 512
 MAX_PROMPT_CHARS = 2000
 PROFILES = ("constant", "pulse")
+READOUT_NONE = "none"
+READOUT_MODES = (READOUT_NONE, "activation", "text")
 DEFAULT_RISE = 48  # montée de la mesure H6 (scripts/run_pulse.py)
 DEFAULT_HALF_LIFE = 32.0
 BUSY_MESSAGE = "une génération est déjà en cours ; réessayez quand elle est terminée"
@@ -139,21 +151,35 @@ def create_app(
     il_start: int = 1,
     il_end: int | None = None,
     model: str = "inconnu",
+    readout_mode: str = READOUT_NONE,
+    readout_factory: Callable[[SteeringBackend], Readout] | None = None,
 ) -> FastAPI:
     """Crée l'app ; ``backend_factory`` est appelée trois fois (un backend par bras).
+
+    ``readout_mode`` ``activation`` ou ``text`` exige ``readout_factory`` : appelée une fois par
+    bras avec son backend, elle rend la ``Readout`` de ce bras (les trois bras génèrent en
+    parallèle, chacun a donc la sienne). Mode ``none`` (défaut) : aucune lecture.
 
     Mémoire : ``LlamaCppBackend`` garde ``use_mmap=True`` (défaut de llama-cpp-python), les
     pages des poids du GGUF sont donc partagées par l'OS entre les trois instances ; seuls le
     cache KV et les contextes sont triplés (``/config`` le rappelle dans ``memory_note``).
     Les backends sont partagés par toutes les requêtes : une génération à la fois (409 sinon).
     """
+    if readout_mode not in READOUT_MODES:
+        raise ValueError(f"lecture inconnue : {readout_mode!r} (attendu : {READOUT_MODES})")
+    if readout_mode != READOUT_NONE and readout_factory is None:
+        raise ValueError(f"readout_factory requis pour la lecture {readout_mode!r}")
+    backends = {arm: backend_factory() for arm in ARMS}
     steerers = {
-        ARM_NEUTRAL: Steerer(backend_factory()),
-        ARM_PROMPT_JOYFUL: Steerer(backend_factory()),
+        ARM_NEUTRAL: Steerer(backends[ARM_NEUTRAL]),
+        ARM_PROMPT_JOYFUL: Steerer(backends[ARM_PROMPT_JOYFUL]),
         ARM_STEERING: Steerer(
-            backend_factory(), vector, max_scale=max_scale, il_start=il_start, il_end=il_end
+            backends[ARM_STEERING], vector, max_scale=max_scale, il_start=il_start, il_end=il_end
         ),
     }
+    readouts: dict[str, Readout] = {}
+    if readout_mode != READOUT_NONE and readout_factory is not None:
+        readouts = {arm: readout_factory(backends[arm]) for arm in ARMS}
     # (dose imposée ou None = dose demandée, consigne système)
     arm_specs = {
         ARM_NEUTRAL: (0.0, None),
@@ -184,6 +210,7 @@ def create_app(
             "default_rise": DEFAULT_RISE,
             "default_half_life": DEFAULT_HALF_LIFE,
             "memory_note": MEMORY_NOTE,
+            "readout": readout_mode,
         }
 
     def run_arm(arm, prompt, dose, max_tokens, seed, out: queue.Queue, stop, schedule=None) -> None:
@@ -197,6 +224,9 @@ def create_app(
                 prompt, real_dose, system=system, max_tokens=max_tokens, seed=seed, schedule=sched
             )
             tokens = iter(stream)
+            readout = readouts.get(arm)
+            if readout is not None:
+                readout.start()
             start = {
                 "type": "start",
                 "arm": arm,
@@ -213,6 +243,8 @@ def create_app(
                 event = {"type": "token", "arm": arm, "text": text}
                 if sched is not None and stream.doses:
                     event["dose"] = stream.doses[-1]  # dose posée pour le token qui vient de sortir
+                if readout is not None:
+                    event["reading"] = readout.update(text)
                 out.put(event)
             out.put({"type": "end", "arm": arm})
         except Exception as exc:  # un bras en échec ne doit pas bloquer les autres
@@ -297,6 +329,44 @@ def create_app(
     return app
 
 
+def _readout_wiring(parser, args, vector):
+    """Fabriques du backend et de la lecture selon ``--readout`` (imports paresseux)."""
+    from mood_steering.steering import LlamaCppBackend
+
+    def plain() -> LlamaCppBackend:
+        return LlamaCppBackend(args.model, n_gpu_layers=args.n_gpu_layers)
+
+    if args.readout == "activation":
+        if vector is None:
+            parser.error("--readout activation exige --vector")
+        from mood_steering.readout import ActivationProbe, ProbeReadout
+
+        try:
+            ActivationProbe.from_vector(vector, args.readout_layer)
+        except ValueError as exc:
+            parser.error(str(exc))
+        return (
+            lambda: LlamaCppBackend(
+                args.model,
+                n_gpu_layers=args.n_gpu_layers,
+                probe=ActivationProbe.from_vector(vector, args.readout_layer),
+            ),
+            lambda backend: ProbeReadout(backend.probe),
+        )
+    if args.readout == "text":
+        from mood_steering.readout import TextToneReadout, load_text_scorer
+
+        raw = load_text_scorer()  # classifieur partagé : un appel à la fois
+        lock = threading.Lock()
+
+        def score(texts):
+            with lock:
+                return raw(texts)
+
+        return plain, lambda backend: TextToneReadout(score)
+    return plain, None
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="mood_steering_demo", description=__doc__.split("\n")[0])
     parser.add_argument("--model", required=True, help="chemin du GGUF")
@@ -306,6 +376,19 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--il-end", type=int, help="dernière couche (incluse ; défaut : min(lignes, n_layer - 1))"
     )
+    parser.add_argument(
+        "--n-gpu-layers", type=int, default=0, help="couches sur le GPU (0 = CPU, -1 = toutes)"
+    )
+    parser.add_argument(
+        "--readout",
+        choices=READOUT_MODES,
+        default=READOUT_NONE,
+        help="lecture de l'humeur par token : activation (projection, exige --vector) ou "
+        "text (ton du texte produit, extra eval)",
+    )
+    parser.add_argument(
+        "--readout-layer", type=int, default=DEFAULT_LAYER, help="couche lue (mode activation)"
+    )
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args(argv)
@@ -313,15 +396,17 @@ def main(argv: list[str] | None = None) -> None:
     import uvicorn
 
     from mood_steering.calibration import load_vector
-    from mood_steering.steering import LlamaCppBackend
 
     vector = load_vector(args.vector) if args.vector else None
+    factory, readout_factory = _readout_wiring(parser, args, vector)
     app = create_app(
-        lambda: LlamaCppBackend(args.model),
+        factory,
         vector=vector,
         max_scale=args.max_scale,
         il_start=args.il_start,
         il_end=args.il_end,
         model=Path(args.model).name,
+        readout_mode=args.readout,
+        readout_factory=readout_factory,
     )
     uvicorn.run(app, host=args.host, port=args.port)

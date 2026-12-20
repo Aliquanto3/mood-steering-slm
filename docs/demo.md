@@ -45,6 +45,19 @@ Prompt de départ (pré-rempli) : « Raconte-moi ta journée en quelques phrases
 
 La page dessine aussi la dose appliquée au fil des tokens (colonne Steering). En profil constant, la dose ne varie pas pendant une génération : la courbe est une droite horizontale à la valeur du curseur. En profil impulsion, le serveur envoie la dose réellement appliquée à chaque token (champ `dose` des événements `token` du flux, `profile: "pulse"` dans l'événement `start`) et la courbe trace cette dose : montée, pic, décroissance. Paramètres de `/stream` : `profile` (`constant` par défaut, ou `pulse`), `rise` (tokens jusqu'au pic, 0 à 512), `half_life` (demi-vie en tokens, de 0 exclu à 512) ; `dose` est alors le pic. Le bouton « Arrêter » coupe les trois colonnes.
 
+## Lecture de l'humeur en direct (facultative)
+
+Option serveur `--readout {none,activation,text}` (défaut `none` : l'écran et le flux restent ceux d'avant). Quand elle est active, chaque colonne affiche, sous le texte, une courbe de la lecture au fil des tokens ; `/config` indique le mode (`readout`) et chaque événement `token` du flux porte un champ `reading` (nombre, ou `null` tant qu'aucune valeur n'est connue).
+
+```
+uv run python -m mood_steering_demo --model models/gguf/Qwen3.5-4B-Q4_K_M.gguf --vector data/moods/Qwen3.5-4B-Q4_K_M/joy_sadness.gguf --max-scale 0.7 --il-start 8 --il-end 24 --readout activation
+```
+
+- `activation` (exige `--vector`, `--readout-layer` règle la couche, 16 par défaut) : projection de l'activation de la couche 16 sur la direction joie, à chaque token, dans les trois colonnes. Moteur : roue llama-cpp-python, sur CPU comme sur GPU (`--n-gpu-layers`, 0 par défaut). Surcoût mesuré par token : environ +18 % sur le 4B en GPU et +4 % sur le 0,8B en CPU ([`pics/lecture-activation.md`](pics/lecture-activation.md)). L'échelle est libre : seul compte le signe (positif : côté joie) et l'écart entre colonnes.
+- `text` (extra `eval`, le classifieur du banc est chargé au démarrage) : ton du texte déjà produit, P(joie) − P(tristesse) entre −1 et 1, recalculé toutes les 8 tokens ; la courbe est donc en paliers et reste vide avant le token 8. L'interface l'appelle « ton du texte produit ».
+
+Ce que la lecture montre : à quel point le texte et le calcul s'expriment du côté « joie » de l'axe, et comment la dose déplace la colonne Steering par rapport aux deux autres. Ce qu'elle ne montre pas : une projection est la position d'une activation le long d'une direction, pas une émotion ressentie ; la couche lue étant dans la plage de steering, la colonne Steering inclut la dose elle-même (voir la note du pic). À dire au public : on lit l'expression d'une humeur, pas un état intérieur.
+
 ## Vitesse attendue
 
 Répétition du 2026-11-05 sur la tour (CPU seul, GPU non utilisé, Qwen3.5-4B-Q4_K_M, processus limité à 4 cœurs logiques par affinité, non fournie par la démo : par exemple `start /affinity F` sous Windows (cmd), `taskset -c 0-3` sous Linux) :

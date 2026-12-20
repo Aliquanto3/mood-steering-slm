@@ -19,6 +19,17 @@ let curvePending = false;
 let steeringTokens = 0;
 let doseHistory = [];
 let pulseActive = false; // le flux porte la dose appliquée à chaque token (profil impulsion)
+let readoutMode = "none"; // lecture de l'humeur : none, activation ou text (/config)
+let readingHistory = {}; // arm -> [{x, value}] ; value null tant qu'aucune lecture n'est connue
+let readingPending = false;
+const READING_LEGENDS = {
+  activation:
+    "Lecture : projection de l'activation sur la direction joie (couche médiane). " +
+    "Elle montre une position le long d'une direction, une expression d'humeur dans le calcul.",
+  text:
+    "Lecture : ton du texte produit (joie moins tristesse), recalculé toutes les 8 tokens. " +
+    "Elle décrit le texte déjà écrit.",
+};
 
 function formatDose(v) {
   return Number(v).toFixed(2).replace(".", ",");
@@ -85,6 +96,72 @@ function scheduleCurve() {
   });
 }
 
+/**
+ * Trace la lecture d'une colonne dans le SVG #reading-curve-<arm>.
+ * @param {string} arm colonne.
+ * @param {Array<{x:number, value:(number|null)}>} points un point par token ; value null = pas de
+ *   lecture connue (le tracé reprend au point suivant). Échelle : [-1, 1] en mode text, symétrique
+ *   autour de 0 (maximum des valeurs absolues) en mode activation.
+ */
+function drawReadingCurve(arm, points) {
+  const svg = $("reading-curve-" + arm);
+  if (!svg) return;
+  const W = 400, H = 110, L = 34, R = 10, T = 10, B = 20;
+  const ns = "http://www.w3.org/2000/svg";
+  const known = points.filter((p) => typeof p.value === "number");
+  const span = readoutMode === "text" ? 1 : Math.max(1, ...known.map((p) => Math.abs(p.value)));
+  const yOf = (v) => T + ((1 - v / span) / 2) * (H - T - B);
+  const maxX = Math.max(1, ...points.map((p) => p.x));
+  const xOf = (x) => L + (x / maxX) * (W - L - R);
+  const el = (name, attrs, text) => {
+    const e = document.createElementNS(ns, name);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const fmt = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1)).replace("-", "−");
+  svg.replaceChildren(
+    el("line", { class: "axis", x1: L, y1: T, x2: L, y2: H - B }),
+    el("line", { class: "axis", x1: L, y1: H - B, x2: W - R, y2: H - B }),
+    el("line", { class: "zero", x1: L, y1: yOf(0), x2: W - R, y2: yOf(0) }),
+    el("text", { x: 4, y: yOf(span) + 4 }, "+" + fmt(span)),
+    el("text", { x: 4, y: yOf(0) + 4 }, "0"),
+    el("text", { x: 4, y: yOf(-span) + 4 }, "−" + fmt(span)),
+    el("text", { x: W - R - 60, y: H - 6 }, "tokens"),
+  );
+  let d = "";
+  let open = false;
+  for (const p of points) {
+    if (typeof p.value !== "number") {
+      open = false;
+      continue;
+    }
+    d += `${open ? "L" : "M"}${xOf(p.x).toFixed(1)} ${yOf(p.value).toFixed(1)} `;
+    open = true;
+  }
+  if (d) svg.append(el("path", { class: "line", d: d.trim() }));
+}
+
+function scheduleReadings() {
+  if (readingPending) return;
+  readingPending = true;
+  requestAnimationFrame(() => {
+    readingPending = false;
+    for (const arm of ARMS) drawReadingCurve(arm, readingHistory[arm] || []);
+  });
+}
+
+// Visible seulement si le serveur a une lecture ; en mode none l'écran reste celui d'origine.
+function setupReadings() {
+  for (const arm of ARMS) {
+    const fig = $("reading-" + arm);
+    if (!fig) continue;
+    fig.hidden = readoutMode === "none";
+    $("reading-legend-" + arm).textContent = READING_LEGENDS[readoutMode] || "";
+    drawReadingCurve(arm, []);
+  }
+}
+
 function resetColumns() {
   for (const arm of ARMS) {
     $("out-" + arm).textContent = "";
@@ -97,7 +174,9 @@ function resetColumns() {
   doseHistory = [];
   fallbackActive = false;
   pulseActive = false;
+  readingHistory = {};
   drawDoseCurve([]);
+  if (readoutMode !== "none") setupReadings();
 }
 
 function showBadge(arm, text, isError) {
@@ -124,6 +203,11 @@ function handleEvent(ev) {
     const out = $("out-" + ev.arm);
     if (!out) return;
     out.append(ev.text); // nœud texte ajouté : pas de recopie du texte déjà affiché
+    if (readoutMode !== "none" && "reading" in ev) {
+      const h = (readingHistory[ev.arm] = readingHistory[ev.arm] || []);
+      h.push({ x: h.length, value: typeof ev.reading === "number" ? ev.reading : null });
+      scheduleReadings();
+    }
     if (ev.arm === "steering") {
       // En repli, la dose n'agit pas : on trace 0 (et la légende le dit).
       // Impulsion : dose du flux pour ce token ; constant : celle du curseur (inchangé).
@@ -290,6 +374,10 @@ async function init() {
     dose.min = config.dose_min;
     dose.max = config.dose_max;
     if (config.max_prompt_chars) $("prompt").maxLength = config.max_prompt_chars;
+    if (typeof config.readout === "string" && config.readout in READING_LEGENDS) {
+      readoutMode = config.readout;
+      setupReadings();
+    }
     if (config.has_vector === false) showBadge("steering", FALLBACK_TEXT, false);
   } catch (e) {
     setStatus("Configuration indisponible : serveur injoignable.", true);

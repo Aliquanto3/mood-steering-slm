@@ -363,3 +363,100 @@ def test_plage_de_couches_avec_vecteur_complet():
     assert steering.cvec_range == (2, 3)
     np.testing.assert_array_equal(steering.cvec[:N_EMBD], np.zeros(N_EMBD))
     np.testing.assert_array_equal(steering.cvec[N_EMBD:], full[1:3].reshape(-1))
+
+
+# --- lecture de l'humeur (story 7.5) ---
+
+
+class ScriptedReadout:
+    """Lecture simulée : rend 0.5, 1.5, ... (une valeur connue par token)."""
+
+    def __init__(self):
+        self.starts = 0
+        self.pieces = []
+
+    def start(self):
+        self.starts += 1
+        self.pieces = []
+
+    def update(self, piece):
+        self.pieces.append(piece)
+        return len(self.pieces) - 0.5
+
+
+def test_lecture_none_flux_et_config_inchanges():
+    default, _ = make(vector=np.ones((5, 4), dtype=np.float32))
+    none, _ = make(vector=np.ones((5, 4), dtype=np.float32), readout_mode="none")
+    ev_default, ev_none = events(default), events(none)
+    assert ev_default == ev_none
+    assert all("reading" not in e for e in ev_none)
+    assert default.get("/config").json()["readout"] == "none"
+
+
+def test_lecture_inconnue_ou_sans_fabrique_refusee():
+    with pytest.raises(ValueError, match="inconnue"):
+        create_app(StreamBackend, readout_mode="x")
+    with pytest.raises(ValueError, match="readout_factory"):
+        create_app(StreamBackend, readout_mode="activation")
+
+
+@pytest.mark.parametrize("mode", ["activation", "text"])
+def test_lecture_chaque_token_porte_reading(mode):
+    made = []
+
+    def factory(backend):
+        made.append(backend)
+        return ScriptedReadout()
+
+    c, backends = make(
+        vector=np.ones((5, 4), dtype=np.float32), readout_mode=mode, readout_factory=factory
+    )
+    assert c.get("/config").json()["readout"] == mode
+    assert made == backends  # une lecture par bras, avec le backend du bras
+    evs = events(c)
+    for arm in ARMS:
+        toks = [e for e in evs if e["type"] == "token" and e["arm"] == arm]
+        assert [e["reading"] for e in toks] == [-0.5 + 1, 1.5, 2.5][: len(toks)]
+        assert len(toks) == 3
+    assert all("reading" not in e for e in evs if e["type"] != "token")
+
+
+def test_lecture_texte_toutes_les_huit_tokens():
+    from mood_steering.readout import TextToneReadout
+
+    seen = []
+
+    def score(texts):
+        seen.append(texts[0])
+        return [0.25 * len(seen)]
+
+    c, backends = make(
+        vector=np.ones((5, 4), dtype=np.float32),
+        readout_mode="text",
+        readout_factory=lambda backend: TextToneReadout(score),
+    )
+    for b in backends:
+        b.texts = [f"t{i} " for i in range(17)]
+    evs = events(c, max_tokens=64)
+    toks = [e["reading"] for e in evs if e["type"] == "token" and e["arm"] == "steering"]
+    assert len(toks) == 17
+    assert toks[:7] == [None] * 7
+    first, second = toks[7], toks[15]
+    assert toks[7:15] == [first] * 8 and toks[15:] == [second] * 2
+    assert first != second
+    assert "t0 t1 t2 t3 t4 t5 t6 t7 " in seen  # texte cumulé des 8 premiers tokens
+
+
+def test_lecture_redemarre_a_chaque_generation():
+    ros = []
+
+    def factory(backend):
+        ros.append(ScriptedReadout())
+        return ros[-1]
+
+    c, _ = make(
+        vector=np.ones((5, 4), dtype=np.float32), readout_mode="activation", readout_factory=factory
+    )
+    events(c)
+    events(c)
+    assert [r.starts for r in ros] == [2, 2, 2]
