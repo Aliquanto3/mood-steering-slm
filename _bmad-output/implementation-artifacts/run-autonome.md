@@ -87,3 +87,8 @@ Au plus 2 stories en développement à la fois, chacune dans son worktree.
 - 2026-12-20 18:11 · 7.4 · décision · clé API remise par Anaël, vérifiée (liste des modèles) ; blocage levé · 1e3d3dc
 - 2026-12-20 18:11 · 7.6 · décision · paires rédigées dans la session (choix d'Anaël), seuils H5-b commités avant calcul · 55bf0a3
 - 2026-12-20 18:11 · 7.6 · dev · lancé (porte de valence sur CPU, pas de banc) · 55bf0a3
+- 2026-12-20 18:19 · 7.6 · dev · fini ; porte de valence passe 1 en échec (d -0,019 [-0,036 ; -0,007]), 8 paires réécrites, passe 2 passée (+0,001 [-0,005 ; +0,010]) · 4f24989
+- 2026-12-20 18:19 · 7.6 · décision · vecteur calm_agitation_v2 généré sur CPU (nouveau fichier, ancien conservé) · 4f24989
+- 2026-12-20 18:19 · 7.5 · dev · fini ; pic cb_eval réussi (activation, +17,6 % de latence par token, couche 16) · 40c2b0b
+- 2026-12-20 18:19 · 7.5 · second-avis · lancé · 40c2b0b
+- 2026-12-20 18:19 · 7.6 · second-avis · lancé · 4f24989
