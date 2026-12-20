@@ -26,10 +26,13 @@ Lecture de l'humeur (story 7.5, option serveur ``--readout {none,activation,text
 indique ``readout``). Hors du mode ``none``, chaque événement ``token`` porte en plus
 ``"reading"`` : la lecture à ce token, un nombre, ou ``null`` tant qu'aucune valeur n'est
 connue. ``activation`` : projection ⟨h, v̂⟩ du flux résiduel du dernier token sur la direction
-joie de la couche lue (échelle libre, signe : positif = côté joie). ``text`` : ton du texte
+joie de la couche lue (échelle libre, signe : positif = côté joie ; par défaut la première
+couche après la plage injectée, ``/config`` donne ``readout_layer`` et ``readout_note``).
+``text`` : ton du texte
 déjà produit, P(joie) − P(tristesse) dans [-1, 1], recalculé toutes les 8 tokens (valeur
 conservée entre deux calculs, ``null`` avant le token 8). En mode ``none`` aucun champ n'est
 ajouté : flux identique à l'historique. Un client qui ignore ``reading`` continue de marcher.
+Une lecture non finie (NaN, ±inf) part en ``null`` : le JSON du flux reste valide.
 
 Bras ``A`` : ``neutral`` (dose 0, sans consigne), ``prompt_joyful`` (dose 0, prompt joyeux),
 ``steering`` (dose demandée, dans [-1, 1]). Dans un bras, l'ordre est start, tokens, end ;
@@ -47,6 +50,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import queue
 import threading
 from collections.abc import AsyncIterator, Callable
@@ -59,7 +63,7 @@ from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.types import Receive, Scope, Send
 
-from mood_steering.readout import DEFAULT_LAYER, Readout
+from mood_steering.readout import Readout, finite_or_none
 from mood_steering.schedule import pulse
 from mood_steering.steering import (
     DEFAULT_MAX_SCALE,
@@ -153,12 +157,16 @@ def create_app(
     model: str = "inconnu",
     readout_mode: str = READOUT_NONE,
     readout_factory: Callable[[SteeringBackend], Readout] | None = None,
+    readout_layer: int | None = None,
+    readout_note: str | None = None,
 ) -> FastAPI:
     """Crée l'app ; ``backend_factory`` est appelée trois fois (un backend par bras).
 
     ``readout_mode`` ``activation`` ou ``text`` exige ``readout_factory`` : appelée une fois par
     bras avec son backend, elle rend la ``Readout`` de ce bras (les trois bras génèrent en
     parallèle, chacun a donc la sienne). Mode ``none`` (défaut) : aucune lecture.
+    ``readout_layer`` / ``readout_note`` (mode ``activation``) : couche lue et pourquoi, rendus
+    tels quels par ``/config``.
 
     Mémoire : ``LlamaCppBackend`` garde ``use_mmap=True`` (défaut de llama-cpp-python), les
     pages des poids du GGUF sont donc partagées par l'OS entre les trois instances ; seuls le
@@ -211,6 +219,11 @@ def create_app(
             "default_half_life": DEFAULT_HALF_LIFE,
             "memory_note": MEMORY_NOTE,
             "readout": readout_mode,
+            **(
+                {"readout_layer": readout_layer, "readout_note": readout_note}
+                if readout_mode == "activation"
+                else {}
+            ),
         }
 
     def run_arm(arm, prompt, dose, max_tokens, seed, out: queue.Queue, stop, schedule=None) -> None:
@@ -244,7 +257,7 @@ def create_app(
                 if sched is not None and stream.doses:
                     event["dose"] = stream.doses[-1]  # dose posée pour le token qui vient de sortir
                 if readout is not None:
-                    event["reading"] = readout.update(text)
+                    event["reading"] = finite_or_none(readout.update(text))
                 out.put(event)
             out.put({"type": "end", "arm": arm})
         except Exception as exc:  # un bras en échec ne doit pas bloquer les autres
@@ -330,7 +343,13 @@ def create_app(
 
 
 def _readout_wiring(parser, args, vector):
-    """Fabriques du backend et de la lecture selon ``--readout`` (imports paresseux)."""
+    """Fabriques du backend et de la lecture selon ``--readout`` (imports paresseux).
+
+    Rend ``(fabrique de backend, fabrique de lecture ou None, mode effectif, couche, note)``.
+    Mode ``activation`` : couche résolue par ``readout.resolve_layer`` contre le nombre de
+    couches lu dans le GGUF ; si le layout de ``ggml_tensor`` n'est pas vérifié pour la version
+    installée de llama-cpp-python, la lecture est désactivée (mode ``none``, erreur journalisée).
+    """
     from mood_steering.steering import LlamaCppBackend
 
     def plain() -> LlamaCppBackend:
@@ -339,19 +358,39 @@ def _readout_wiring(parser, args, vector):
     if args.readout == "activation":
         if vector is None:
             parser.error("--readout activation exige --vector")
-        from mood_steering.readout import ActivationProbe, ProbeReadout
+        from mood_steering.readout import (
+            ActivationProbe,
+            ProbeReadout,
+            gguf_n_layer,
+            layout_check,
+            resolve_layer,
+        )
 
+        why = layout_check()
+        if why is not None:
+            logging.getLogger(__name__).error("lecture d'activation désactivée : %s", why)
+            return plain, None, READOUT_NONE, None, None
         try:
-            ActivationProbe.from_vector(vector, args.readout_layer)
+            layer, note = resolve_layer(
+                gguf_n_layer(args.model),
+                args.il_start,
+                args.il_end,
+                vector.shape[0],
+                args.readout_layer,
+            )
+            ActivationProbe.from_vector(vector, layer)
         except ValueError as exc:
             parser.error(str(exc))
         return (
             lambda: LlamaCppBackend(
                 args.model,
                 n_gpu_layers=args.n_gpu_layers,
-                probe=ActivationProbe.from_vector(vector, args.readout_layer),
+                probe=ActivationProbe.from_vector(vector, layer),
             ),
             lambda backend: ProbeReadout(backend.probe),
+            "activation",
+            layer,
+            note,
         )
     if args.readout == "text":
         from mood_steering.readout import TextToneReadout, load_text_scorer
@@ -363,8 +402,8 @@ def _readout_wiring(parser, args, vector):
             with lock:
                 return raw(texts)
 
-        return plain, lambda backend: TextToneReadout(score)
-    return plain, None
+        return plain, lambda backend: TextToneReadout(score), "text", None, None
+    return plain, None, READOUT_NONE, None, None
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -387,7 +426,9 @@ def main(argv: list[str] | None = None) -> None:
         "text (ton du texte produit, extra eval)",
     )
     parser.add_argument(
-        "--readout-layer", type=int, default=DEFAULT_LAYER, help="couche lue (mode activation)"
+        "--readout-layer",
+        type=int,
+        help="couche lue (mode activation ; défaut : première couche après la plage injectée)",
     )
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
@@ -398,7 +439,8 @@ def main(argv: list[str] | None = None) -> None:
     from mood_steering.calibration import load_vector
 
     vector = load_vector(args.vector) if args.vector else None
-    factory, readout_factory = _readout_wiring(parser, args, vector)
+    logging.basicConfig(level=logging.WARNING)  # avertissements de la lecture
+    factory, readout_factory, mode, layer, note = _readout_wiring(parser, args, vector)
     app = create_app(
         factory,
         vector=vector,
@@ -406,7 +448,9 @@ def main(argv: list[str] | None = None) -> None:
         il_start=args.il_start,
         il_end=args.il_end,
         model=Path(args.model).name,
-        readout_mode=args.readout,
+        readout_mode=mode,
         readout_factory=readout_factory,
+        readout_layer=layer,
+        readout_note=note,
     )
     uvicorn.run(app, host=args.host, port=args.port)

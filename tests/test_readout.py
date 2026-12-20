@@ -76,7 +76,7 @@ def _tensor(name: bytes, rows: np.ndarray, ttype: int = R.GGML_TYPE_F32):
     """Faux ``ggml_tensor`` en mémoire : ne = (n_embd, n_tokens), nb = pas en octets."""
     t = R._GgmlTensor()
     t.type = ttype
-    t.ne[0], t.ne[1] = rows.shape[1], rows.shape[0]
+    t.ne[0], t.ne[1], t.ne[2], t.ne[3] = rows.shape[1], rows.shape[0], 1, 1
     t.nb[0], t.nb[1] = 4, 4 * rows.shape[1]
     t.name = name
     t.data = rows.ctypes.data
@@ -135,3 +135,110 @@ def test_installed_pose_le_rappel_et_restaure_les_parametres_par_defaut():
         assert low.llama_context_default_params().cb_eval
     assert low.llama_context_default_params is before
     assert not before().cb_eval
+
+
+# --- revue 7.5 : valeurs non finies, couche lue, garde du layout ---
+
+
+def test_valeurs_non_finies_rendues_en_none():
+    assert R.finite_or_none(float("nan")) is None
+    assert R.finite_or_none(float("inf")) is None
+    assert R.finite_or_none(None) is None
+    assert R.finite_or_none(np.float32(1.5)) == 1.5
+    probe = R.ActivationProbe(2, np.array([1.0, 0.0], dtype=np.float32))
+    probe.latest = float("nan")
+    assert R.ProbeReadout(probe).update("a") is None
+    r = R.TextToneReadout(lambda t: [float("nan")], every=1)
+    assert r.update("x") is None
+
+
+def test_couche_lue_par_defaut_juste_apres_la_plage():
+    # Qwen3.5-4B : 32 couches, vecteur de 31 lignes, plage 8-24 de la doc -> couche 25
+    layer, note = R.resolve_layer(32, 8, 24, 31)
+    assert layer == 25
+    assert "après la plage injectée (8-24)" in note and "se propage" in note
+
+
+def test_plage_jusqu_a_la_derniere_couche_lit_la_derniere():
+    layer, note = R.resolve_layer(32, 8, None, 31)  # il_end par défaut : min(31, 31)
+    assert layer == 31
+    assert "la dernière" in note and "inclut donc la dose" in note
+
+
+def test_couche_par_defaut_absente_du_vecteur():
+    with pytest.raises(ValueError, match="absente du vecteur"):
+        R.resolve_layer(32, 8, 20, 20)
+
+
+def test_couche_explicite_dans_la_plage_avertit(caplog):
+    with caplog.at_level("WARNING", logger="mood_steering.readout"):
+        layer, note = R.resolve_layer(32, 8, 24, 31, requested=16)
+    assert layer == 16 and "inclut la dose" in note
+    assert "dans la plage injectée 8-24" in caplog.text
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="mood_steering.readout"):
+        assert R.resolve_layer(32, 8, 24, 31, requested=28)[0] == 28
+    assert caplog.text == ""
+
+
+@pytest.mark.parametrize("requested", [0, 32, 40])
+def test_couche_explicite_hors_bornes_refusee(requested):
+    with pytest.raises(ValueError, match="hors de 1..31"):
+        R.resolve_layer(32, 8, 24, 31, requested=requested)
+
+
+def test_gguf_n_layer_lit_l_en_tete(tmp_path):
+    from gguf import GGUFWriter
+
+    path = tmp_path / "m.gguf"
+    w = GGUFWriter(str(path), "qwen35")
+    w.add_block_count(7)
+    w.write_header_to_file()
+    w.write_kv_data_to_file()
+    w.close()
+    assert R.gguf_n_layer(path) == 7
+
+
+def test_layout_verifie_seulement_pour_la_version_connue():
+    assert R.layout_check("0.3.36") is None
+    assert "0.4.0 non vérifié" in (R.layout_check("0.4.0") or "")
+
+
+def test_rappel_desactive_si_le_nom_est_illisible():
+    probe = _probe([1.0, 0.0])
+    t = _tensor(b"\x01\x02garbage", np.ones((1, 2), dtype=np.float32))
+    assert probe._on_eval(ctypes.addressof(t), True, 0) is False
+    assert probe.disabled and "illisible" in probe.error
+    ok = _tensor(b"l_out-16", np.ones((1, 2), dtype=np.float32))
+    assert probe._on_eval(ctypes.addressof(ok), True, 0) is False  # plus rien demandé
+
+
+def test_rappel_desactive_apres_trop_de_noeuds_sans_nom():
+    probe = _probe([1.0, 0.0])
+    t = _tensor(b"", np.ones((1, 2), dtype=np.float32))
+    for _ in range(probe.MAX_UNNAMED):
+        probe._on_eval(ctypes.addressof(t), True, 0)
+    assert probe.disabled and "sans nom" in probe.error
+
+
+def test_rappel_desactive_si_la_forme_est_implausible():
+    probe = _probe([1.0, 0.0])
+    t = _tensor(b"l_out-16", np.ones((2, 2), dtype=np.float32))
+    t.ne[2] = 5
+    assert probe._on_eval(ctypes.addressof(t), False, 0) is True
+    assert probe.latest is None and probe.disabled and "implausible" in probe.error
+
+
+def test_probe_readout_journalise_erreur_et_tenseur_jamais_vu(caplog):
+    probe = R.ActivationProbe(40, np.array([1.0, 0.0], dtype=np.float32))
+    ro = R.ProbeReadout(probe)
+    with caplog.at_level("ERROR", logger="mood_steering.readout"):
+        for _ in range(R.ProbeReadout.MISSING_AFTER):
+            assert ro.update("x") is None
+    assert "l_out-40 jamais vu" in caplog.text
+    caplog.clear()
+    probe.error = "tenseur inattendu : type 1, ne0 2"
+    with caplog.at_level("ERROR", logger="mood_steering.readout"):
+        ro.update("x")
+        ro.update("x")  # même message : une seule ligne
+    assert caplog.text.count("type 1") == 1

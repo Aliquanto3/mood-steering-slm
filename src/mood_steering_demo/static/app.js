@@ -22,9 +22,11 @@ let pulseActive = false; // le flux porte la dose appliquée à chaque token (pr
 let readoutMode = "none"; // lecture de l'humeur : none, activation ou text (/config)
 let readingHistory = {}; // arm -> [{x, value}] ; value null tant qu'aucune lecture n'est connue
 let readingPending = false;
+let readoutNote = ""; // couche lue et pourquoi (/config readout_note, mode activation)
 const READING_LEGENDS = {
   activation:
-    "Lecture : projection de l'activation sur la direction joie (couche médiane). " +
+    "Lecture : projection de l'activation sur la direction joie, lue par défaut juste après " +
+    "les couches injectées : elle mesure ce qui se propage après l'injection. " +
     "Elle montre une position le long d'une direction, une expression d'humeur dans le calcul.",
   text:
     "Lecture : ton du texte produit (joie moins tristesse), recalculé toutes les 8 tokens. " +
@@ -157,7 +159,9 @@ function setupReadings() {
     const fig = $("reading-" + arm);
     if (!fig) continue;
     fig.hidden = readoutMode === "none";
-    $("reading-legend-" + arm).textContent = READING_LEGENDS[readoutMode] || "";
+    const legend = READING_LEGENDS[readoutMode] || "";
+    $("reading-legend-" + arm).textContent =
+      readoutMode === "activation" && readoutNote ? legend + " Ici : " + readoutNote + "." : legend;
     drawReadingCurve(arm, []);
   }
 }
@@ -232,7 +236,15 @@ function dispatchFrame(frame) {
     .filter((l) => l.startsWith("data:"))
     .map((l) => l.slice(l.startsWith("data: ") ? 6 : 5))
     .join("\n");
-  if (data) handleEvent(JSON.parse(data));
+  if (!data) return;
+  let ev;
+  try {
+    ev = JSON.parse(data);
+  } catch (e) {
+    console.warn("trame SSE illisible, ignorée :", data);
+    return; // une trame illisible ne coupe pas la lecture du flux
+  }
+  handleEvent(ev);
 }
 
 async function refusalMessage(response) {
@@ -376,6 +388,7 @@ async function init() {
     if (config.max_prompt_chars) $("prompt").maxLength = config.max_prompt_chars;
     if (typeof config.readout === "string" && config.readout in READING_LEGENDS) {
       readoutMode = config.readout;
+      if (typeof config.readout_note === "string") readoutNote = config.readout_note;
       setupReadings();
     }
     if (config.has_vector === false) showBadge("steering", FALLBACK_TEXT, false);

@@ -460,3 +460,81 @@ def test_lecture_redemarre_a_chaque_generation():
     events(c)
     events(c)
     assert [r.starts for r in ros] == [2, 2, 2]
+
+
+def test_lecture_non_finie_part_en_null_json_valide():
+    class NanReadout(ScriptedReadout):
+        def update(self, piece):
+            super().update(piece)
+            return float("nan")
+
+    c, _ = make(
+        vector=np.ones((5, 4), dtype=np.float32),
+        readout_mode="activation",
+        readout_factory=lambda b: NanReadout(),
+    )
+    with c.stream("GET", "/stream", params={"prompt": "Bonjour", "dose": 0.5}) as r:
+        raw = r.read().decode()
+    assert "NaN" not in raw
+    evs = [json.loads(ln[6:]) for ln in raw.splitlines() if ln]
+    toks = [e for e in evs if e["type"] == "token"]
+    assert toks and all(e["reading"] is None for e in toks)
+
+
+def test_config_donne_la_couche_lue_en_mode_activation():
+    c, _ = make(
+        vector=np.ones((5, 4), dtype=np.float32),
+        readout_mode="activation",
+        readout_factory=lambda b: ScriptedReadout(),
+        readout_layer=25,
+        readout_note="couche 25, juste après la plage injectée (8-24)",
+    )
+    cfg = c.get("/config").json()
+    assert cfg["readout_layer"] == 25 and "après la plage" in cfg["readout_note"]
+    none, _ = make()
+    assert "readout_layer" not in none.get("/config").json()
+
+
+def _wiring(tmp_path, monkeypatch, *argv, rows=31, n_layer=32, layout=None):
+    import argparse
+
+    from gguf import GGUFWriter
+
+    from mood_steering import readout
+    from mood_steering_demo import app as A
+
+    path = tmp_path / "m.gguf"
+    w = GGUFWriter(str(path), "qwen35")
+    w.add_block_count(n_layer)
+    w.write_header_to_file()
+    w.write_kv_data_to_file()
+    w.close()
+    monkeypatch.setattr(readout, "layout_check", lambda: layout)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--il-start", type=int, default=1)
+    parser.add_argument("--il-end", type=int)
+    parser.add_argument("--readout", default="activation")
+    parser.add_argument("--readout-layer", type=int)
+    parser.add_argument("--n-gpu-layers", type=int, default=0)
+    args = parser.parse_args(list(argv))
+    args.model = str(path)
+    vector = np.ones((rows, 4), dtype=np.float32)
+    return A._readout_wiring(parser, args, vector)
+
+
+def test_cablage_activation_couche_par_defaut_apres_la_plage(tmp_path, monkeypatch):
+    _, ro, mode, layer, note = _wiring(tmp_path, monkeypatch, "--il-start", "8", "--il-end", "24")
+    assert (mode, layer) == ("activation", 25) and ro is not None and "se propage" in note
+
+
+def test_cablage_activation_couche_hors_modele_erreur_claire(tmp_path, monkeypatch, capsys):
+    with pytest.raises(SystemExit):
+        _wiring(tmp_path, monkeypatch, "--readout-layer", "32")
+    assert "hors de 1..31" in capsys.readouterr().err
+
+
+def test_cablage_activation_desactive_si_layout_non_verifie(tmp_path, monkeypatch, caplog):
+    with caplog.at_level("ERROR"):
+        _, ro, mode, layer, _ = _wiring(tmp_path, monkeypatch, layout="llama-cpp-python 9 x")
+    assert (ro, mode, layer) == (None, "none", None)
+    assert "désactivée" in caplog.text

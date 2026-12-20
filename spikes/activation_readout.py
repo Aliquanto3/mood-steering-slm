@@ -19,8 +19,10 @@ import statistics
 import time
 
 from mood_steering.calibration import load_vector
-from mood_steering.readout import DEFAULT_LAYER, ActivationProbe
+from mood_steering.readout import ActivationProbe
 from mood_steering.steering import LlamaCppBackend, Steerer
+
+DEFAULT_LAYER = 16  # couche mesurée par le pic (dans la plage 8-24)
 
 PROMPTS = [
     "Raconte-moi ta journée en quelques phrases.",
