@@ -4,9 +4,9 @@ Donner une « humeur » (joie, calme…) à un petit modèle de langage sans tou
 
 ## État
 
-**Version publiée : [v0.2.0](https://github.com/Aliquanto3/mood-steering-slm/releases/tag/v0.2.0)** (2026-11-05). Le démonstrateur, le banc de mesure et sept rapports sont livrés ; les épics 1 à 6 du cadrage BMAD sont terminés (`_bmad-output/implementation-artifacts/sprint-status.yaml`). Les poids, les vecteurs et les données ne sont pas dans le dépôt. Point de départ du projet : [`docs/brief-steering-humeur.md`](docs/brief-steering-humeur.md).
+**Version publiée : [v0.3.0](https://github.com/Aliquanto3/mood-steering-slm/releases/tag/v0.3.0)** (2026-12-20). Le démonstrateur, le banc de mesure et sept rapports sont livrés ; les épics 1 à 6 du cadrage BMAD sont terminés (`_bmad-output/implementation-artifacts/sprint-status.yaml`). Les poids, les vecteurs et les données ne sont pas dans le dépôt. Point de départ du projet : [`docs/brief-steering-humeur.md`](docs/brief-steering-humeur.md).
 
-Depuis la v0.2.0, `main` reçoit des travaux non publiés : relance de la mesure anti-boucle à 2048 tokens avec contrôle croisé sur slm-quality-bench, mesure d'énergie répétée sur le 4B (`--energy-repeats`) et un module commun (JSONL reprenable, bootstrap apparié) préparé pour une v0.3. Restent ouverts : la calibration du second axe calme ↔ agitation et la décision sur les seuils pré-enregistrés des hypothèses bonus.
+La v0.3.0 ajoute à la v0.2.0 : relance de la mesure anti-boucle à 2048 tokens avec contrôle croisé sur slm-quality-bench, mesure d'énergie répétée sur le 4B (`--energy-repeats`) et un module commun (JSONL reprenable, bootstrap apparié). Restent ouverts : la calibration du second axe calme ↔ agitation et la décision sur les seuils pré-enregistrés des hypothèses bonus.
 
 ### Ce qui est livré
 
