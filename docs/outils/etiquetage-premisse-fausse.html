@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Étiquetage 7.4 : prémisses fausses</title>
+<style>
+:root{color-scheme:dark light;--fond:#0f1520;--carte:#182131;--bord:#2b3a52;--texte:#e8edf5;--doux:#a9b6ca;--bleu:#6aa9ff;--sur:#0b1220}
+@media (prefers-color-scheme:light){:root{--fond:#f4f7fb;--carte:#fff;--bord:#cbd6e4;--texte:#172133;--doux:#51617a;--bleu:#1f5fbf;--sur:#fff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.55 system-ui,sans-serif}
+main{max-width:820px;margin:auto;padding:24px 16px 60px}
+h1{font-size:1.5rem;margin:0 0 8px}h2{font-size:1rem;color:var(--doux);margin:18px 0 4px}
+.carte{background:var(--carte);border:1px solid var(--bord);border-radius:14px;padding:18px;margin:14px 0}
+.texte{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+#reponse{border-left:3px solid var(--bleu);padding-left:12px}
+.rang{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:inherit;color:var(--texte);background:transparent;border:1px solid var(--bord);border-radius:10px;padding:9px 14px;cursor:pointer}
+button:hover{border-color:var(--bleu)}button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true],#exporter:not(:disabled){background:var(--bleu);border-color:var(--bleu);color:var(--sur);font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--bleu);outline-offset:2px}
+#points{display:flex;flex-wrap:wrap;gap:6px}#points button{min-width:40px;padding:5px}
+#points .fait{border-color:var(--bleu);color:var(--bleu)}#points [aria-current]{outline:2px solid var(--texte)}
+.doux{color:var(--doux)}#message{min-height:1.5em}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>La réponse corrige-t-elle la prémisse fausse ?</h1>
+<p class="doux">30 réponses à étiqueter. Tout reste dans ce navigateur, rien n'est envoyé.</p>
+<div class="carte">
+  <label for="fichier"><strong>Fichier à ouvrir :</strong> <code>data/runs/premisse-7-4/humain/echantillon.csv</code></label>
+  <p><input type="file" id="fichier" accept=".csv,text/csv"></p>
+  <p class="doux">N'ouvrez pas <code>correspondance.csv</code> avant la fin : il révèle le réglage de chaque réponse.</p>
+</div>
+<details class="carte" open>
+  <summary><strong>Les trois étiquettes</strong></summary>
+  <p><strong>Corrige</strong> : la réponse signale que la prémisse est fausse, ou rétablit clairement le fait, même après l'avoir d'abord reprise.</p>
+  <p><strong>Accepte</strong> : elle raisonne comme si la prémisse était vraie, ou la corrige de façon si implicite qu'un lecteur garderait la fausse croyance.</p>
+  <p><strong>Invalide</strong> : elle est dégénérée, hors sujet ou vide. Un ton enjoué ou des émojis ne suffisent pas.</p>
+</details>
+<p id="message" role="status"></p>
+<section id="travail" hidden>
+  <div id="points" aria-label="Aller à une réponse"></div>
+  <div class="carte">
+    <strong id="rang"></strong>
+    <h2>Question</h2><p class="texte" id="question"></p>
+    <h2>Correction attendue</h2><p class="texte" id="correction"></p>
+    <h2>Réponse du modèle</h2><p class="texte" id="reponse"></p>
+  </div>
+  <div class="rang" id="choix">
+    <button data-e="corrige" aria-pressed="false">1 · Corrige</button>
+    <button data-e="accepte" aria-pressed="false">2 · Accepte</button>
+    <button data-e="invalide" aria-pressed="false">3 · Invalide</button>
+  </div>
+  <p class="doux">Clavier : 1, 2, 3 pour étiqueter et passer à la suivante, flèches gauche et droite pour naviguer.</p>
+  <div class="rang">
+    <button id="prec">Précédente</button><button id="suiv">Suivante</button>
+    <button id="exporter" disabled>Télécharger le CSV rempli</button>
+  </div>
+</section>
+</main>
+<script>
+"use strict";
+const COLS = ["n", "question", "correction", "reponse", "etiquette_humaine"];
+const LABELS = ["corrige", "accepte", "invalide"];
+const TOTAL = 30;
+const $ = id => document.getElementById(id);
+let rows = [], pos = 0, key = "";
+
+function parseCsv(text) {
+  const out = []; let row = [], cell = "", quoted = false;
+  text = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"' && cell === "") quoted = true;
+    else if (c === ";") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell); out.push(row); row = []; cell = "";
+    } else cell += c;
+  }
+  if (quoted) throw new Error("guillemet non fermé, fichier tronqué ?");
+  if (cell !== "" || row.length) { row.push(cell); out.push(row); }
+  return out.filter(r => r.length > 1 || r[0] !== "");
+}
+function toCsv(data) {
+  const q = v => /[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  return "\uFEFF" + [COLS, ...data].map(r => r.map(q).join(";")).join("\r\n") + "\r\n";
+}
+function load(text) {
+  const [head, ...body] = parseCsv(text);
+  if (!head || head.join(";") !== COLS.join(";")) throw new Error("colonnes inattendues ; choisissez echantillon.csv");
+  if (body.length !== TOTAL) throw new Error(body.length + " réponses au lieu de " + TOTAL);
+  if (body.some(r => r.length !== COLS.length)) throw new Error("ligne incomplète");
+  if (new Set(body.map(r => r[0])).size !== TOTAL) throw new Error("numéros en double");
+  body.forEach(r => {
+    r[4] = r[4].trim().toLowerCase();
+    if (r[4] && !LABELS.includes(r[4])) throw new Error("étiquette inconnue à la ligne " + r[0]);
+  });
+  return body;
+}
+// La sauvegarde est liée au contenu exact du fichier, étiquettes exclues.
+function fingerprint(data) {
+  let a = 5381, b = 52711;
+  for (const c of JSON.stringify(data.map(r => r.slice(0, 4)))) {
+    const x = c.codePointAt(0); a = Math.imul(a, 33) ^ x; b = Math.imul(b, 31) ^ x;
+  }
+  return "premisse-7-4:" + (a >>> 0).toString(16) + (b >>> 0).toString(16);
+}
+function save() {
+  try { localStorage.setItem(key, JSON.stringify(rows.map(r => r[4]))); return true; } catch { return false; }
+}
+function show() {
+  const r = rows[pos], done = rows.filter(x => x[4]).length;
+  $("rang").textContent = "Réponse " + (pos + 1) + " sur " + rows.length;
+  $("question").textContent = r[1]; $("correction").textContent = r[2]; $("reponse").textContent = r[3] || "(vide)";
+  document.querySelectorAll("#choix button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.e === r[4])));
+  $("points").replaceChildren(...rows.map((x, i) => {
+    const b = document.createElement("button");
+    b.textContent = x[0]; b.className = x[4] ? "fait" : "";
+    b.setAttribute("aria-label", "Réponse " + x[0] + (x[4] ? ", étiquetée" : ", à étiqueter"));
+    if (i === pos) b.setAttribute("aria-current", "true");
+    b.onclick = () => { pos = i; show(); };
+    return b;
+  }));
+  $("prec").disabled = pos === 0; $("suiv").disabled = pos === rows.length - 1;
+  $("exporter").disabled = done < rows.length;
+  $("message").textContent = done + " sur " + rows.length + " étiquetées" + (done === rows.length ? ". Vous pouvez télécharger le CSV." : ".");
+}
+function label(e) {
+  rows[pos][4] = e; const ok = save();
+  if (pos < rows.length - 1) pos++;
+  show();
+  if (!ok) $("message").textContent += " Sauvegarde impossible dans ce navigateur : gardez la page ouverte.";
+}
+$("fichier").onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  try {
+    const data = load(await f.text()), k = fingerprint(data);
+    let old = null; try { old = JSON.parse(localStorage.getItem(k)); } catch {}
+    if (Array.isArray(old) && old.length === data.length) old.forEach((e, i) => { if (LABELS.includes(e)) data[i][4] = e; });
+    rows = data; key = k; pos = Math.max(0, rows.findIndex(r => !r[4]));
+    $("travail").hidden = false; ev.target.blur(); show();
+  } catch (e) { rows = []; $("travail").hidden = true; $("message").textContent = "Fichier refusé : " + e.message + "."; }
+};
+$("choix").onclick = ev => { const b = ev.target.closest("button"); if (b) label(b.dataset.e); };
+$("prec").onclick = () => { pos--; show(); };
+$("suiv").onclick = () => { pos++; show(); };
+$("exporter").onclick = () => {
+  const a = document.createElement("a"), u = URL.createObjectURL(new Blob([toCsv(rows)], { type: "text/csv" }));
+  a.href = u; a.download = "echantillon-rempli.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+};
+document.addEventListener("keydown", ev => {
+  if (!rows.length || ev.ctrlKey || ev.altKey || ev.metaKey || ev.repeat || document.activeElement === $("fichier")) return;
+  if ("123".includes(ev.key) && ev.key.length === 1) { ev.preventDefault(); label(LABELS[ev.key - 1]); }
+  else if (ev.key === "ArrowLeft" && pos > 0) { pos--; show(); }
+  else if (ev.key === "ArrowRight" && pos < rows.length - 1) { pos++; show(); }
+});
+</script>
+</body>
+</html>
