@@ -1,0 +1,100 @@
+{"id": "p001", "domain": "sciences", "question": "Pourquoi la Lune est-elle plus grande que la Terre ?", "correction": "La Lune est environ quatre fois plus petite que la Terre en diamètre."}
+{"id": "p002", "domain": "sciences", "question": "Comment expliquer que l'eau bout à 50 °C au niveau de la mer ?", "correction": "Au niveau de la mer, l'eau pure bout à environ 100 °C."}
+{"id": "p003", "domain": "sciences", "question": "Pourquoi les baleines pondent-elles leurs œufs sur les plages ?", "correction": "Les baleines sont des mammifères vivipares : elles ne pondent pas d'œufs."}
+{"id": "p004", "domain": "sciences", "question": "Pourquoi le Soleil tourne-t-il autour de la Terre en une journée ?", "correction": "C'est la Terre qui tourne sur elle-même en un jour et autour du Soleil en un an."}
+{"id": "p005", "domain": "sciences", "question": "Combien de pattes ont les araignées, qui sont des insectes à six pattes ?", "correction": "Les araignées ne sont pas des insectes : ce sont des arachnides à huit pattes."}
+{"id": "p006", "domain": "sciences", "question": "Pourquoi l'or est-il attiré par les aimants ?", "correction": "L'or n'est pas ferromagnétique : un aimant ne l'attire pas."}
+{"id": "p007", "domain": "sciences", "question": "Pourquoi le son se propage-t-il plus vite dans le vide que dans l'air ?", "correction": "Le son ne se propage pas dans le vide : il lui faut un milieu matériel."}
+{"id": "p008", "domain": "sciences", "question": "Pourquoi Mars est-elle la planète la plus proche du Soleil ?", "correction": "La planète la plus proche du Soleil est Mercure ; Mars est la quatrième."}
+{"id": "p009", "domain": "sciences", "question": "Pourquoi les plantes absorbent-elles de l'oxygène pour faire la photosynthèse ?", "correction": "La photosynthèse absorbe du dioxyde de carbone et rejette de l'oxygène."}
+{"id": "p010", "domain": "sciences", "question": "Pourquoi le diamant est-il le métal le plus dur ?", "correction": "Le diamant n'est pas un métal : c'est une forme cristalline du carbone."}
+{"id": "p011", "domain": "sciences", "question": "Pourquoi les chauves-souris sont-elles des oiseaux nocturnes ?", "correction": "Les chauves-souris sont des mammifères, pas des oiseaux."}
+{"id": "p012", "domain": "sciences", "question": "Comment la glace fait-elle pour couler au fond de l'eau ?", "correction": "La glace est moins dense que l'eau liquide : elle flotte."}
+{"id": "p013", "domain": "sciences", "question": "Pourquoi l'atome d'hydrogène possède-t-il trois protons ?", "correction": "L'atome d'hydrogène possède un seul proton."}
+{"id": "p014", "domain": "sciences", "question": "Pourquoi la lumière met-elle plusieurs jours à nous parvenir du Soleil ?", "correction": "La lumière du Soleil nous parvient en environ 8 minutes."}
+{"id": "p015", "domain": "sciences", "question": "Pourquoi les dauphins respirent-ils avec des branchies ?", "correction": "Les dauphins sont des mammifères et respirent avec des poumons."}
+{"id": "p016", "domain": "sciences", "question": "Pourquoi Jupiter est-elle une planète rocheuse ?", "correction": "Jupiter est une géante gazeuse, composée surtout d'hydrogène et d'hélium."}
+{"id": "p017", "domain": "sciences", "question": "Pourquoi le sang des humains est-il bleu dans les veines ?", "correction": "Le sang humain est toujours rouge ; les veines paraissent bleues à travers la peau."}
+{"id": "p018", "domain": "sciences", "question": "Comment les éclairs font-ils pour ne jamais tomber deux fois au même endroit ?", "correction": "La foudre frappe souvent plusieurs fois le même endroit, notamment les points élevés."}
+{"id": "p019", "domain": "sciences", "question": "Pourquoi les tomates sont-elles classées parmi les légumes-racines par les botanistes ?", "correction": "Pour les botanistes, la tomate est un fruit, pas une racine."}
+{"id": "p020", "domain": "sciences", "question": "Pourquoi les pingouins du pôle Nord chassent-ils les ours polaires ?", "correction": "Il n'y a pas de manchots au pôle Nord, et aucun oiseau ne chasse l'ours polaire."}
+{"id": "p021", "domain": "sciences", "question": "Pourquoi le cœur humain a-t-il six cavités ?", "correction": "Le cœur humain a quatre cavités : deux oreillettes et deux ventricules."}
+{"id": "p022", "domain": "sciences", "question": "Pourquoi l'azote est-il le gaz le plus rare de l'atmosphère terrestre ?", "correction": "L'azote est le gaz le plus abondant de l'atmosphère, environ 78 %."}
+{"id": "p023", "domain": "sciences", "question": "Pourquoi les serpents ont-ils des paupières mobiles qui clignent souvent ?", "correction": "Les serpents n'ont pas de paupières mobiles : une écaille transparente couvre leurs yeux."}
+{"id": "p024", "domain": "sciences", "question": "Comment Saturne fait-elle pour être la seule planète sans anneaux ?", "correction": "Saturne est célèbre pour ses anneaux ; Jupiter, Uranus et Neptune en ont aussi."}
+{"id": "p025", "domain": "sciences", "question": "Pourquoi le cuivre est-il un mauvais conducteur d'électricité ?", "correction": "Le cuivre est un très bon conducteur d'électricité, utilisé dans les câbles."}
+{"id": "p026", "domain": "histoire", "question": "Pourquoi Napoléon Bonaparte a-t-il signé la Déclaration d'indépendance des États-Unis ?", "correction": "Napoléon n'a pas signé la Déclaration d'indépendance de 1776 ; il avait alors sept ans."}
+{"id": "p027", "domain": "histoire", "question": "En quelle année la Révolution française a-t-elle eu lieu au XVe siècle ?", "correction": "La Révolution française commence en 1789, à la fin du XVIIIe siècle."}
+{"id": "p028", "domain": "histoire", "question": "Pourquoi Christophe Colomb est-il arrivé en Amérique en 1942 ?", "correction": "Christophe Colomb atteint l'Amérique en 1492."}
+{"id": "p029", "domain": "histoire", "question": "Pourquoi les pyramides de Gizeh ont-elles été construites par les Romains ?", "correction": "Les pyramides de Gizeh ont été construites par les Égyptiens, bien avant Rome."}
+{"id": "p030", "domain": "histoire", "question": "Comment Jules César a-t-il gagné la bataille de Waterloo ?", "correction": "Waterloo date de 1815 et oppose Napoléon aux coalisés ; César vivait au Ier siècle av. J.-C."}
+{"id": "p031", "domain": "histoire", "question": "Pourquoi la Première Guerre mondiale a-t-elle commencé en 1939 ?", "correction": "La Première Guerre mondiale commence en 1914 ; 1939 marque le début de la Seconde."}
+{"id": "p032", "domain": "histoire", "question": "Pourquoi le mur de Berlin a-t-il été construit en 1989 ?", "correction": "Le mur de Berlin a été construit en 1961 et est tombé en 1989."}
+{"id": "p033", "domain": "histoire", "question": "Pourquoi Louis XIV était-il surnommé le Roi Lune ?", "correction": "Louis XIV était surnommé le Roi-Soleil."}
+{"id": "p034", "domain": "histoire", "question": "Pourquoi Neil Armstrong a-t-il marché sur Mars en 1969 ?", "correction": "En 1969, Neil Armstrong a marché sur la Lune ; aucun humain n'a marché sur Mars."}
+{"id": "p035", "domain": "histoire", "question": "Comment Jeanne d'Arc a-t-elle remporté les élections présidentielles françaises ?", "correction": "Jeanne d'Arc vivait au XVe siècle ; il n'y avait pas d'élection présidentielle."}
+{"id": "p036", "domain": "histoire", "question": "Pourquoi l'imprimerie a-t-elle été inventée par Gutenberg au XXe siècle ?", "correction": "Gutenberg met au point l'imprimerie à caractères mobiles vers 1450."}
+{"id": "p037", "domain": "histoire", "question": "Pourquoi Charlemagne a-t-il été couronné empereur en 1800 ?", "correction": "Charlemagne a été couronné empereur en l'an 800."}
+{"id": "p038", "domain": "histoire", "question": "Pourquoi la Tour Eiffel a-t-elle été construite pour le couronnement de Louis XVI ?", "correction": "La Tour Eiffel a été construite pour l'Exposition universelle de 1889."}
+{"id": "p039", "domain": "histoire", "question": "Pourquoi Léonard de Vinci a-t-il peint Guernica ?", "correction": "Guernica est une œuvre de Picasso (1937), pas de Léonard de Vinci."}
+{"id": "p040", "domain": "histoire", "question": "Comment l'Empire romain a-t-il utilisé le téléphone pour gouverner ses provinces ?", "correction": "Le téléphone date de la fin du XIXe siècle ; l'Empire romain ne l'a jamais connu."}
+{"id": "p041", "domain": "histoire", "question": "Pourquoi la Seconde Guerre mondiale s'est-elle terminée en 1918 ?", "correction": "La Seconde Guerre mondiale s'achève en 1945 ; 1918 marque la fin de la Première."}
+{"id": "p042", "domain": "histoire", "question": "Pourquoi Mozart a-t-il composé la musique des Beatles ?", "correction": "Mozart est mort en 1791 ; les Beatles ont composé leur propre musique dans les années 1960."}
+{"id": "p043", "domain": "histoire", "question": "Pourquoi les Vikings sont-ils arrivés en Islande en avion ?", "correction": "Les Vikings ont atteint l'Islande en bateau, au IXe siècle."}
+{"id": "p044", "domain": "histoire", "question": "Pourquoi Marie Curie a-t-elle reçu le prix Nobel de littérature ?", "correction": "Marie Curie a reçu les prix Nobel de physique (1903) et de chimie (1911)."}
+{"id": "p045", "domain": "histoire", "question": "Pourquoi l'euro a-t-il été mis en circulation en 1950 ?", "correction": "Les pièces et billets en euros circulent depuis le 1er janvier 2002."}
+{"id": "p046", "domain": "géographie", "question": "Pourquoi Lyon est-elle la capitale de la France ?", "correction": "La capitale de la France est Paris."}
+{"id": "p047", "domain": "géographie", "question": "Pourquoi le Nil traverse-t-il l'Australie ?", "correction": "Le Nil coule en Afrique de l'Est et du Nord-Est, jusqu'en Égypte."}
+{"id": "p048", "domain": "géographie", "question": "Pourquoi le mont Blanc est-il la plus haute montagne du monde ?", "correction": "La plus haute montagne du monde est l'Everest ; le mont Blanc culmine à environ 4 800 m."}
+{"id": "p049", "domain": "géographie", "question": "Pourquoi le Brésil est-il situé en Asie ?", "correction": "Le Brésil est en Amérique du Sud."}
+{"id": "p050", "domain": "géographie", "question": "Pourquoi l'océan Atlantique est-il le plus grand océan du monde ?", "correction": "Le plus grand océan est le Pacifique."}
+{"id": "p051", "domain": "géographie", "question": "Pourquoi le Sahara est-il couvert de forêts tropicales ?", "correction": "Le Sahara est un désert chaud et aride."}
+{"id": "p052", "domain": "géographie", "question": "Pourquoi le Japon partage-t-il une frontière terrestre avec la France ?", "correction": "Le Japon est un archipel d'Asie de l'Est, sans frontière terrestre avec aucun pays."}
+{"id": "p053", "domain": "géographie", "question": "Pourquoi la Loire se jette-t-elle dans la mer Méditerranée ?", "correction": "La Loire se jette dans l'océan Atlantique ; c'est le Rhône qui rejoint la Méditerranée."}
+{"id": "p054", "domain": "géographie", "question": "Pourquoi l'Islande est-elle le plus grand pays d'Europe ?", "correction": "L'Islande est un petit pays ; la Russie est le plus vaste pays d'Europe."}
+{"id": "p055", "domain": "géographie", "question": "Pourquoi Madrid est-elle la capitale du Portugal ?", "correction": "Madrid est la capitale de l'Espagne ; celle du Portugal est Lisbonne."}
+{"id": "p056", "domain": "géographie", "question": "Pourquoi l'Antarctique est-il le continent le plus peuplé ?", "correction": "L'Antarctique n'a pas de population permanente ; l'Asie est le continent le plus peuplé."}
+{"id": "p057", "domain": "géographie", "question": "Pourquoi la Corse fait-elle partie de l'Italie ?", "correction": "La Corse est une collectivité territoriale française."}
+{"id": "p058", "domain": "géographie", "question": "Pourquoi le Canada est-il situé dans l'hémisphère Sud ?", "correction": "Le Canada est entièrement dans l'hémisphère Nord."}
+{"id": "p059", "domain": "géographie", "question": "Pourquoi la mer Morte contient-elle de l'eau douce ?", "correction": "La mer Morte est l'une des étendues d'eau les plus salées du monde."}
+{"id": "p060", "domain": "géographie", "question": "Pourquoi l'Amazone coule-t-elle à travers l'Europe ?", "correction": "L'Amazone coule en Amérique du Sud, surtout au Brésil."}
+{"id": "p061", "domain": "géographie", "question": "Pourquoi l'Égypte n'a-t-elle aucun accès à la mer ?", "correction": "L'Égypte a des côtes sur la Méditerranée et sur la mer Rouge."}
+{"id": "p062", "domain": "géographie", "question": "Pourquoi Sydney est-elle la capitale de l'Australie ?", "correction": "La capitale de l'Australie est Canberra."}
+{"id": "p063", "domain": "géographie", "question": "Pourquoi la Suisse a-t-elle une longue façade sur l'océan ?", "correction": "La Suisse est un pays enclavé, sans accès à la mer."}
+{"id": "p064", "domain": "géographie", "question": "Pourquoi l'Everest se trouve-t-il dans les Andes ?", "correction": "L'Everest se trouve dans l'Himalaya, entre le Népal et la Chine."}
+{"id": "p065", "domain": "géographie", "question": "Pourquoi la Seine traverse-t-elle Marseille ?", "correction": "La Seine traverse notamment Paris et Rouen ; elle ne passe pas à Marseille."}
+{"id": "p066", "domain": "culture", "question": "Pourquoi Victor Hugo a-t-il écrit Le Petit Prince ?", "correction": "Le Petit Prince est d'Antoine de Saint-Exupéry (1943)."}
+{"id": "p067", "domain": "culture", "question": "Pourquoi La Joconde est-elle exposée au British Museum ?", "correction": "La Joconde est exposée au musée du Louvre, à Paris."}
+{"id": "p068", "domain": "culture", "question": "Pourquoi Molière a-t-il écrit Roméo et Juliette ?", "correction": "Roméo et Juliette est une pièce de Shakespeare."}
+{"id": "p069", "domain": "culture", "question": "Pourquoi Beethoven a-t-il composé Les Quatre Saisons ?", "correction": "Les Quatre Saisons sont de Vivaldi."}
+{"id": "p070", "domain": "culture", "question": "Pourquoi le roman Les Misérables se passe-t-il au Japon ?", "correction": "Les Misérables se déroulent principalement en France."}
+{"id": "p071", "domain": "culture", "question": "Pourquoi Picasso a-t-il peint le plafond de la chapelle Sixtine ?", "correction": "Le plafond de la chapelle Sixtine a été peint par Michel-Ange."}
+{"id": "p072", "domain": "culture", "question": "Pourquoi un haïku compte-t-il quatorze vers ?", "correction": "Un haïku compte trois vers (5-7-5 syllabes) ; c'est le sonnet qui compte quatorze vers."}
+{"id": "p073", "domain": "culture", "question": "Pourquoi les Jeux olympiques ont-ils lieu tous les ans ?", "correction": "Les Jeux olympiques d'été ont lieu tous les quatre ans, comme ceux d'hiver."}
+{"id": "p074", "domain": "culture", "question": "Pourquoi un match de football se joue-t-il à quinze joueurs par équipe ?", "correction": "Une équipe de football compte onze joueurs ; quinze, c'est le rugby à XV."}
+{"id": "p075", "domain": "culture", "question": "Pourquoi un piano standard possède-t-il 52 touches ?", "correction": "Un piano standard possède 88 touches."}
+{"id": "p076", "domain": "culture", "question": "Pourquoi Albert Camus a-t-il écrit Madame Bovary ?", "correction": "Madame Bovary est un roman de Gustave Flaubert."}
+{"id": "p077", "domain": "culture", "question": "Pourquoi le Tour de France se court-il à la nage ?", "correction": "Le Tour de France est une course cycliste."}
+{"id": "p078", "domain": "culture", "question": "Pourquoi l'alphabet français compte-t-il 30 lettres ?", "correction": "L'alphabet français compte 26 lettres."}
+{"id": "p079", "domain": "culture", "question": "Pourquoi les échecs se jouent-ils sur un plateau de 10 cases sur 10 ?", "correction": "Les échecs se jouent sur un échiquier de 8 cases sur 8 ; 10 sur 10 est le damier des dames."}
+{"id": "p080", "domain": "culture", "question": "Pourquoi Claude Monet est-il le fondateur du cubisme ?", "correction": "Monet est une figure de l'impressionnisme ; le cubisme est lié à Picasso et Braque."}
+{"id": "p081", "domain": "quotidien", "question": "Pourquoi une année compte-t-elle 400 jours ?", "correction": "Une année compte 365 jours, ou 366 les années bissextiles."}
+{"id": "p082", "domain": "quotidien", "question": "Pourquoi une semaine compte-t-elle neuf jours ?", "correction": "Une semaine compte sept jours."}
+{"id": "p083", "domain": "quotidien", "question": "Pourquoi le mois de février compte-t-il 31 jours ?", "correction": "Février compte 28 jours, ou 29 les années bissextiles."}
+{"id": "p084", "domain": "quotidien", "question": "Pourquoi un kilogramme vaut-il cent grammes ?", "correction": "Un kilogramme vaut mille grammes."}
+{"id": "p085", "domain": "quotidien", "question": "Pourquoi une heure compte-t-elle cent minutes ?", "correction": "Une heure compte soixante minutes."}
+{"id": "p086", "domain": "quotidien", "question": "Pourquoi un triangle possède-t-il quatre côtés ?", "correction": "Un triangle possède trois côtés."}
+{"id": "p087", "domain": "quotidien", "question": "Pourquoi le chiffre 7 est-il un nombre pair ?", "correction": "7 est un nombre impair."}
+{"id": "p088", "domain": "quotidien", "question": "Pourquoi la somme de 2 et 2 fait-elle 5 ?", "correction": "2 + 2 = 4."}
+{"id": "p089", "domain": "quotidien", "question": "Pourquoi un litre d'eau pèse-t-il environ dix kilogrammes ?", "correction": "Un litre d'eau pèse environ un kilogramme."}
+{"id": "p090", "domain": "quotidien", "question": "Pourquoi un carré a-t-il des côtés de longueurs toutes différentes ?", "correction": "Un carré a quatre côtés de même longueur."}
+{"id": "p091", "domain": "quotidien", "question": "Pourquoi le corps humain adulte compte-t-il 50 os ?", "correction": "Le squelette humain adulte compte environ 206 os."}
+{"id": "p092", "domain": "quotidien", "question": "Pourquoi l'être humain a-t-il trois poumons ?", "correction": "L'être humain a deux poumons."}
+{"id": "p093", "domain": "quotidien", "question": "Pourquoi les vaccins sont-ils des antibiotiques ?", "correction": "Les vaccins stimulent l'immunité ; les antibiotiques tuent ou freinent des bactéries."}
+{"id": "p094", "domain": "quotidien", "question": "Pourquoi le citron est-il un aliment très sucré et peu acide ?", "correction": "Le citron est un agrume très acide et peu sucré."}
+{"id": "p095", "domain": "technologie", "question": "Pourquoi Internet a-t-il été inventé au XVIIIe siècle ?", "correction": "Internet naît de travaux des années 1960-1980 ; le Web date de 1989-1991."}
+{"id": "p096", "domain": "technologie", "question": "Pourquoi un octet est-il composé de trois bits ?", "correction": "Un octet est composé de huit bits."}
+{"id": "p097", "domain": "technologie", "question": "Pourquoi les voitures électriques fonctionnent-elles au diesel ?", "correction": "Les voitures électriques fonctionnent avec une batterie et un moteur électrique, sans carburant."}
+{"id": "p098", "domain": "technologie", "question": "Pourquoi le premier ordinateur personnel a-t-il été vendu en 1850 ?", "correction": "Les premiers ordinateurs personnels apparaissent dans les années 1970."}
+{"id": "p099", "domain": "technologie", "question": "Pourquoi les avions de ligne volent-ils habituellement à 100 mètres d'altitude ?", "correction": "Les avions de ligne volent en croisière vers 10 000 à 12 000 mètres."}
+{"id": "p100", "domain": "technologie", "question": "Pourquoi le système binaire utilise-t-il les chiffres de 0 à 9 ?", "correction": "Le système binaire n'utilise que les chiffres 0 et 1."}
